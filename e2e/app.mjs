@@ -12,6 +12,12 @@ p.on('pageerror', (e) => logs.push('PAGEERROR ' + e.message));
 
 const pos = () => p.$$eval('.react-flow__node', (ns) => Object.fromEntries(ns.map((n) => [n.dataset.id, n.style.transform])));
 const same = (a, c) => Object.keys(a).every((k) => a[k] === c[k]);
+/** Waits until something is true. Checks report it if that never happens. Slow computers draw, and so measure, late. */
+const until = async (check) => {
+  for (const end = Date.now() + 5000; Date.now() < end && !(await check());) await p.waitForTimeout(50);
+};
+/** New cards are hidden until they have been measured and placed. */
+const placed = () => until(() => p.$$eval('.react-flow__node-card > .opacity-0', (hidden) => hidden.length === 0));
 const src = async (t) => {
   await p.click('.cm-content');
   await p.keyboard.press('Meta+A');
@@ -23,6 +29,7 @@ const src = async (t) => {
       .dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }));
   }, t);
   await p.waitForTimeout(500);
+  await placed();
 };
 const shot = (n) => p.screenshot({ path: `${out}/${n}.png` });
 // Starts from the tests' own diagram, so the one people see can change freely.
@@ -123,6 +130,7 @@ if (which === 'drag') {
   const c = await pos();
   ok('banner clears', (await p.locator('[data-testid=syntax-error]').count()) === 0);
   ok('new node added, others still', Object.keys(c).length === 9 && same(a, c), c);
+  await placed();
   ok('new node visible', (await p.locator('[data-id=brand_new] .opacity-0:not(.react-flow__handle)').count()) === 0);
   for (let i = 0; i < 9; i++) await p.keyboard.press('Backspace');
   await p.keyboard.type('rand_new'.slice(0, 0) + 'x');
@@ -132,7 +140,7 @@ if (which === 'drag') {
 } else if (which === 'inspect') {
   const source = () => editorText(p);
   const undo = () => p.getByRole('button', { name: 'Undo' }).click(),
-    settle = () => p.waitForTimeout(150);
+    settle = () => p.waitForTimeout(150).then(placed);
   const insp = p.getByRole('complementary', { name: 'Inspector' }),
     f = (n) => insp.getByLabel(n, { exact: true });
   const s0 = await source(),
@@ -256,7 +264,7 @@ if (which === 'drag') {
   await shot('icons');
 } else if (which === 'build') {
   const source = () => editorText(p),
-    settle = () => p.waitForTimeout(250),
+    settle = () => p.waitForTimeout(250).then(placed),
     alert = async () => (await p.getByRole('alert').allTextContents()).join('');
   const insp = p.getByRole('complementary', { name: 'Inspector' }),
     f = (n) => insp.getByLabel(n, { exact: true }),
@@ -285,6 +293,7 @@ if (which === 'drag') {
   await p.locator('summary', { hasText: 'File' }).click();
   await p.getByRole('button', { name: 'Open example' }).click();
   await settle();
+  await until(async () => (await p.locator('.react-flow__edge').count()) === 6);
   await shot('example');
   ok(
     'the example opens, with all its cards and arrows',
@@ -319,6 +328,7 @@ if (which === 'drag') {
   };
   const preview = p.locator('.react-flow__node[data-id^="preview:"]');
   await grab('Decision', spot);
+  await until(async () => near(await middle(preview), spot));
   const shownAt = await preview.boundingBox();
   await shot('build-drag');
   await p.keyboard.press('Escape');
@@ -433,7 +443,7 @@ if (which === 'drag') {
   ok('the toolbox fits a small canvas', box.y + box.height < canvas.y + canvas.height - 100, [box, canvas]);
 } else if (which === 'groups') {
   const source = () => editorText(p),
-    settle = () => p.waitForTimeout(250),
+    settle = () => p.waitForTimeout(250).then(placed),
     alert = async () => (await p.getByRole('alert').allTextContents()).join('');
   const insp = p.getByRole('complementary', { name: 'Inspector' }),
     node = (id) => p.locator(`.react-flow__node[data-id="${id}"]`),
@@ -567,7 +577,7 @@ if (which === 'drag') {
     edge = p.getByRole('separator', { name: 'Resize the code panel' }),
     button = p.getByRole('button', { name: 'Code panel' }),
     settings = p.getByRole('complementary', { name: 'Inspector' }),
-    settle = () => p.waitForTimeout(200);
+    settle = () => p.waitForTimeout(200).then(placed);
   const width = async () => Math.round((await code.boundingBox()).width),
     height = async () => Math.round((await code.boundingBox()).height);
   const pull = async (dx, dy) => {
@@ -626,7 +636,7 @@ if (which === 'drag') {
   ok('each arrangement has its own size', near(await width(), w0 + 100), await width());
 } else if (which === 'code') {
   const tab = (n) => p.getByRole('tab', { name: n }).click(),
-    settle = () => p.waitForTimeout(500),
+    settle = () => p.waitForTimeout(500).then(placed),
     err = p.locator('[data-testid=layout-error]');
   const text = () => editorText(p),
     p0 = await pos();
@@ -677,7 +687,7 @@ if (which === 'drag') {
 } else if (which === 'look') {
   const css = (sel, k) => p.$eval(sel, (n, k) => getComputedStyle(n)[k], k),
     card = (id) => `[data-id=${id}] [data-style]`,
-    settle = () => p.waitForTimeout(450);
+    settle = () => p.waitForTimeout(450).then(placed);
   const insp = p.getByRole('complementary', { name: 'Inspector' }),
     f = (n) => insp.getByLabel(n, { exact: true });
   const mm = () => editorText(p);
@@ -1004,6 +1014,7 @@ if (which === 'drag') {
   const imp = async (f) => {
     await p.setInputFiles('input[type=file]', f);
     await p.waitForTimeout(500);
+    await placed();
   };
   const s0 = await text(),
     p0 = await pos();
@@ -1109,6 +1120,7 @@ if (which === 'drag') {
   );
   await p.waitForSelector('.react-flow__node-container', { timeout: 4000 }).catch(() => {});
   await p.waitForTimeout(300);
+  await until(async () => (await p.locator('.react-flow__edge').count()) === 8);
   ok('containers', (await p.locator('.react-flow__node-container').count()) === 2);
   ok('no injected html', (await p.locator('.react-flow__node img').count()) === 0);
   ok('8 edges', (await p.locator('.react-flow__edge').count()) === 8, await p.locator('.react-flow__edge').count());
@@ -1125,6 +1137,7 @@ if (which === 'drag') {
       const r = document.querySelector('[data-id="subgraph:S1"]').getBoundingClientRect();
       return Math.min(Math.abs(q.x - r.left), Math.abs(q.x - r.right), Math.abs(q.y - r.top), Math.abs(q.y - r.bottom));
     });
+  await until(async () => (await ends()) < 6);
   ok('container edge stays attached after resize', (await ends()) < 6, await ends());
   await shot('subgraphs2');
 }
