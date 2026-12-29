@@ -1,0 +1,125 @@
+@import 'tailwindcss';
+@import '@xyflow/react/dist/style.css';
+
+/* The editor's own colors, for dark pages. Diagrams have themes instead (src/core/themes.ts). */
+@theme {
+  --color-surface: #0e1014;
+  --color-raised: #16191f;
+  --color-field: #0a0c0f;
+  --color-hover: #20242c;
+  --color-pressed: #343a45;
+  --color-line-soft: #20242c;
+  --color-line: #303640;
+  --color-line-strong: #4b5361;
+  --color-ink: #e6e8ec;
+  --color-muted: #99a1ae;
+  --color-link: #4cb8ff;
+  --color-accent: #f97316;
+  --color-accent-hover: #fb8b3c;
+  --color-accent-ink: #1a0b02;
+  --color-warning: #461901;
+  --color-warning-hover: #7b3306;
+  --color-warning-line: #973c00;
+  --color-warning-ink: #fef3c6;
+  --color-danger: #460809;
+  --color-danger-line: #82181a;
+  --color-danger-ink: #ffc9c9;
+  --color-caret: #fb923c;
+  --color-selection: #33415f;
+  --color-code-comment: #8d97a6;
+  --color-code-keyword: #cf9bf0;
+  --color-code-name: #8fcdff;
+  --color-code-string: #b3d692;
+  --color-code-arrow: #ff9d57;
+  --color-code-style: #f0c36a;
+  --color-code-property: #7fd3c8;
+  --color-code-value: #ff9a9a;
+}
+
+:root {
+  color-scheme: dark;
+}
+:root[data-mode='light'] {
+  color-scheme: light;
+  --color-surface: #ffffff;
+  --color-raised: #ffffff;
+  --color-field: #ffffff;
+  --color-hover: #eff1f4;
+  --color-pressed: #dadee5;
+  --color-line-soft: #e4e7ec;
+  --color-line: #cfd4dc;
+  --color-line-strong: #a2aab7;
+  --color-ink: #1d222b;
+  --color-muted: #59616f;
+  --color-link: #0069a8;
+  --color-accent: #f97316;
+  --color-accent-hover: #fb8b3c;
+  --color-accent-ink: #1a0b02;
+  --color-warning: #fef3c6;
+  --color-warning-hover: #fee685;
+  --color-warning-line: #e0a82e;
+  --color-warning-ink: #713205;
+  --color-danger: #fef2f2;
+  --color-danger-line: #ffc9c9;
+  --color-danger-ink: #9f0712;
+  --color-caret: #ca3500;
+  --color-selection: #cfe0fb;
+  --color-code-comment: #626c7b;
+  --color-code-keyword: #8430b8;
+  --color-code-name: #0b5c94;
+  --color-code-string: #3a6b1e;
+  --color-code-arrow: #b04400;
+  --color-code-style: #855600;
+  --color-code-property: #0f6b62;
+  --color-code-value: #b3262e;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+.cm-editor {
+  height: 100%;
+  font-size: 13px;
+}
+.code-comment {
+  color: var(--color-code-comment);
+}
+.code-keyword {
+  color: var(--color-code-keyword);
+}
+.code-name {
+  color: var(--color-code-name);
+}
+.code-string {
+  color: var(--color-code-string);
+}
+.code-arrow {
+  color: var(--color-code-arrow);
+}
+.code-style {
+  color: var(--color-code-style);
+}
+.code-property {
+  color: var(--color-code-property);
+}
+.code-value {
+  color: var(--color-code-value);
+}
+.cm-editor.cm-focused {
+  outline: none;
+}
+
+/* The zoom buttons, which come with colors of their own. */
+.react-flow__controls {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  --xy-controls-button-background-color: var(--color-raised);
+  --xy-controls-button-background-color-hover: var(--color-hover);
+  --xy-controls-button-color: var(--color-ink);
+  --xy-controls-button-color-hover: var(--color-ink);
+  --xy-controls-button-border-color: var(--color-line);
+}

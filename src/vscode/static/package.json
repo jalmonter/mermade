@@ -1,0 +1,95 @@
+{
+  "name": "mermade-vscode",
+  "displayName": "Mermade",
+  "publisher": "mermade",
+  "version": "0.1.0",
+  "description": "Drag, style, and save the layout of Mermaid flowcharts in your Markdown files",
+  "license": "MIT",
+  "icon": "icon.png",
+  "galleryBanner": {
+    "color": "#14171d",
+    "theme": "dark"
+  },
+  "homepage": "https://github.com/jalmonter/mermade#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jalmonter/mermade.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jalmonter/mermade/issues"
+  },
+  "pricing": "Free",
+  "private": true,
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Visualization"
+  ],
+  "keywords": [
+    "mermaid",
+    "flowchart",
+    "diagram",
+    "markdown",
+    "layout",
+    "graph",
+    "diagram editor",
+    "visual editor",
+    "drag and drop",
+    "documentation"
+  ],
+  "main": "./main.cjs",
+  "files": [
+    "CHANGELOG.md",
+    "LICENSE",
+    "icon.png",
+    "main.cjs",
+    "preview",
+    "ui"
+  ],
+  "activationEvents": [
+    "onLanguage:markdown"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Mermade reads and writes files in the repository."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "mermade.editLayout",
+        "title": "Edit Mermaid Layout",
+        "category": "Mermade"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "mermade.editLayout",
+          "when": "editorLangId == markdown && resourceScheme == file"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "mermade.editLayout",
+          "when": "webviewSection == 'mermade' && (webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor')"
+        }
+      ]
+    },
+    "configurationDefaults": {
+      "[markdown]": {
+        "editor.semanticHighlighting.enabled": true
+      }
+    },
+    "markdown.markdownItPlugins": true,
+    "markdown.previewScripts": [
+      {
+        "path": "./preview/preview.js",
+        "type": "module"
+      }
+    ]
+  }
+}

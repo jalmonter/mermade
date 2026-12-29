@@ -1,0 +1,5 @@
+dist*
+e2e/output
+pnpm-lock.yaml
+*.md
+.mermade

@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "react", "import", "vitest"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "eslint/no-unused-vars": ["error", { "ignoreRestSiblings": true }],
+    "eslint/preserve-caught-error": "error",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    // Fields follow values that change elsewhere, and the editor compares with what was last saved.
+    "react/set-state-in-effect": "off",
+    "react/refs": "off",
+    "vitest/expect-expect": ["error", { "assertFunctionNames": ["expect", "expect*"] }]
+  },
+  "env": { "browser": true, "node": true },
+  "ignorePatterns": ["dist*", "e2e/output"]
+}

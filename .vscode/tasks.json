@@ -1,0 +1,11 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build the VS Code extension",
+      "type": "shell",
+      "command": "pnpm build:vscode",
+      "problemMatcher": "$tsc"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+/* VS Code adds padding to the pages it shows. */
+body {
+  padding: 0;
+}
+
+/* Follows the reader's VS Code theme. Only uses colors that every theme has, and mixes the rest from them. */
+:root:root {
+  --color-surface: var(--vscode-editor-background);
+  --color-raised: var(--vscode-editorWidget-background);
+  --color-field: var(--vscode-input-background);
+  --color-hover: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+  --color-pressed: color-mix(in srgb, var(--vscode-foreground) 20%, transparent);
+  --color-line-soft: color-mix(in srgb, var(--vscode-foreground) 14%, transparent);
+  --color-line: color-mix(in srgb, var(--vscode-foreground) 24%, transparent);
+  --color-line-strong: color-mix(in srgb, var(--vscode-foreground) 45%, transparent);
+  --color-ink: var(--vscode-foreground);
+  --color-muted: var(--vscode-descriptionForeground);
+  --color-link: var(--vscode-textLink-foreground);
+  --color-accent: var(--vscode-button-background);
+  --color-accent-hover: var(--vscode-button-hoverBackground);
+  --color-accent-ink: var(--vscode-button-foreground);
+  --color-caret: var(--vscode-editorCursor-foreground);
+  --color-selection: var(--vscode-editor-selectionBackground);
+}

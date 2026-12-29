@@ -1,0 +1,55 @@
+name: Browser tests
+
+# These need a Mac, which takes longer and costs more than Linux, so they don't run on every pull request.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-tests-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: macos-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: App, command line tool, and GitHub
+            suites: app cli github
+          - name: VS Code
+            suites: vscode
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        if: ${{ contains(matrix.suites, 'github') }}
+        run: pnpm exec playwright-core install chromium
+      - name: Install VS Code
+        if: ${{ contains(matrix.suites, 'vscode') }}
+        run: brew install --cask visual-studio-code
+      - name: Run the tests
+        run: pnpm test:e2e ${{ matrix.suites }}
+      - name: Upload screenshots
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots-${{ strategy.job-index }}
+          path: e2e/output
+          if-no-files-found: ignore
+          retention-days: 7

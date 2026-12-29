@@ -1,0 +1,317 @@
+import { ReactFlowProvider } from '@xyflow/react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
+import { importFile } from '../core/files';
+import { starterWorkspace } from '../core/starter';
+import type { SourceError } from '../core/parse';
+import type { WorkspaceStore } from '../core/store';
+import { newLayout, serializeLayout, serializeWorkspace } from '../core/workspace';
+import { Canvas, type Selection } from './Canvas';
+import { classicFile } from './classicPicture';
+import { ClassicView } from './ClassicView';
+import { Editor } from './Editor';
+import { Inspector } from './Inspector';
+import { captureDiagram, download } from './files';
+import { PanelEdge } from './PanelEdge';
+import { usePanel } from './usePanel';
+import { usePageMode } from './usePageMode';
+import type { PageMode } from '../core/styles';
+import { Toolbar, type ExportFormat, type RepositoryBar, type ViewMode } from './Toolbar';
+import { useAutosave } from './useAutosave';
+import { LAYOUT_VIEW, STYLES_VIEW, useLayoutCode } from './useLayoutCode';
+
+type Tab = 'mermaid' | 'layout' | 'styles';
+const TABS: [Tab, string][] = [
+  ['mermaid', 'Mermaid'],
+  ['layout', 'Layout'],
+  ['styles', 'Styles'],
+];
+const NO_ERRORS: SourceError[] = [];
+const NOTHING: Selection = { nodes: new Set(), edges: new Set() };
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+interface AppProps {
+  store: WorkspaceStore;
+  loadProblem?: string;
+  /** Shown in place of the title when the diagram belongs to a repository, which then does the saving. */
+  repositoryBar?: RepositoryBar;
+}
+
+export function App({ store, loadProblem, repositoryBar }: AppProps) {
+  const state = useSyncExternalStore(store.subscribe, store.getState);
+  const saveProblem = useAutosave(store, !repositoryBar);
+  const [problem, setProblem] = useState(loadProblem);
+  const [selection, setSelection] = useState(NOTHING);
+  /** The card or group that was just added, whose title is ready to be typed. */
+  const [added, setAdded] = useState<string>();
+  const [view, setView] = useState<ViewMode>('interactive');
+  const pageMode = usePageMode();
+  const [chosenMode, setMode] = useState<PageMode>();
+  const mode = chosenMode ?? pageMode;
+  const panel = usePanel();
+  const [tab, setTab] = useState<Tab>('mermaid');
+  const layoutCode = useLayoutCode(store, state, LAYOUT_VIEW);
+  const stylesCode = useLayoutCode(store, state, STYLES_VIEW);
+  const code = tab === 'styles' ? stylesCode : layoutCode;
+  const { discardInvalid } = code;
+  // Layout text that couldn't be applied isn't in the history yet, so undo removes it first.
+  const undo = useCallback(() => {
+    if (tab === 'mermaid' || !discardInvalid()) store.undo();
+  }, [store, tab, discardInvalid]);
+  const [error] = state.errors;
+  const codeErrors = useMemo(() => (code.error ? [code.error] : NO_ERRORS), [code.error]);
+  const unapplied = (
+    [
+      ['Layout', layoutCode.error],
+      ['Styles', stylesCode.error],
+    ] as const
+  ).filter(([, e]) => e);
+  const ignored = state.graph?.ignored ?? [];
+  const nodes = state.graph?.nodes.filter((n) => selection.nodes.has(n.id)) ?? [];
+  const edges = state.graph?.edges.filter((e) => selection.edges.has(e.id)) ?? [];
+  const group = state.graph?.subgraphs.find((s) => s.id === selection.group);
+  const inspected = group ?? (nodes.length + edges.length === 1 ? (nodes[0] ?? edges[0]) : undefined);
+  const kind = group ? 'group' : nodes.length > 0 ? 'card' : 'arrow';
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      // Inspector fields keep the browser's undo while they are being typed in.
+      const { target } = event;
+      if (
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLInputElement && !['color', 'radio'].includes(target.type))
+      )
+        return;
+      const key = event.key.toLowerCase();
+      if (key !== 'z' && !(key === 'y' && event.ctrlKey)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (key === 'y' || event.shiftKey) store.redo();
+      else undo();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [store, undo]);
+
+  const onAdded = useCallback((id: string, kind: 'card' | 'group') => {
+    setAdded(`${kind}:${id}`);
+    setSelection(kind === 'group' ? { ...NOTHING, group: id } : { ...NOTHING, nodes: new Set([id]) });
+  }, []);
+
+  const workspace = { mermaid: state.source, layout: state.layout };
+
+  const onImport = async (file: File) => {
+    try {
+      const text = await file.text();
+      // Read the state again: it may have changed while the file was loading.
+      const { source, layout } = store.getState();
+      store.replaceContent(importFile(file.name, text, { mermaid: source, layout }));
+      setSelection(NOTHING);
+      setProblem(undefined);
+    } catch (error) {
+      setProblem(`Couldn't import ${file.name}, so your diagram is unchanged. ${messageOf(error)}`);
+    }
+  };
+
+  const onExport = async (format: ExportFormat) => {
+    try {
+      if (format === 'workspace') download('diagram.mermade.json', serializeWorkspace(workspace), 'application/json');
+      else if (format === 'layout') download('diagram.layout.json', serializeLayout(state.layout), 'application/json');
+      else if (format === 'mermaid') download('diagram.mmd', state.source);
+      else if (view === 'classic') download(`diagram.${format}`, await classicFile(state.source, format));
+      else {
+        // Take the selection outline off first, so it isn't part of the image.
+        flushSync(() => setSelection(NOTHING));
+        download(`diagram.${format}`, await captureDiagram(format));
+      }
+      setProblem(undefined);
+    } catch (error) {
+      setProblem(`Couldn't export the diagram. ${messageOf(error)}`);
+    }
+  };
+
+  const messages = (
+    <div role="status">
+      {unapplied.map(([name, e]) => (
+        <p
+          key={name}
+          data-testid="layout-error"
+          className="border-t border-danger-line bg-danger px-4 py-2 text-sm text-danger-ink"
+        >
+          {name} not applied. {e!.line > 0 && `Line ${e!.line}: `}
+          {e!.message}
+        </p>
+      ))}
+      {error && (
+        <p data-testid="syntax-error" className="border-t border-danger-line bg-danger px-4 py-2 text-sm text-danger-ink">
+          Line {error.line}, column {error.column}: {error.message}
+        </p>
+      )}
+      {!error && view === 'interactive' && ignored.length > 0 && (
+        <p data-testid="ignored-syntax" className="border-t border-line-soft px-4 py-2 text-xs text-muted">
+          Kept in the source, but not drawn: {ignored.join(', ').replaceAll('`', '')}.
+        </p>
+      )}
+    </div>
+  );
+  const inspector = inspected && (
+    <Inspector
+      key={`${kind}:${inspected.id}`}
+      store={store}
+      state={state}
+      node={nodes[0]}
+      edge={edges[0]}
+      group={group}
+      isNew={`${kind}:${inspected.id}` === added}
+      onGroup={(id) => setSelection({ ...NOTHING, group: id })}
+      onNewGroup={(id) => onAdded(id, 'group')}
+      onRemoved={() => setSelection(NOTHING)}
+    />
+  );
+
+  return (
+    <div className="flex h-full flex-col bg-surface text-ink">
+      {saveProblem && (
+        <Notice action="Download a copy" onAction={() => onExport('workspace')}>
+          Your changes aren't being saved in this browser. {saveProblem}
+        </Notice>
+      )}
+      {problem && (
+        <Notice action="Dismiss" onAction={() => setProblem(undefined)}>
+          {problem}
+        </Notice>
+      )}
+      <Toolbar
+        store={store}
+        state={state}
+        repositoryBar={repositoryBar}
+        panel={panel}
+        view={view}
+        mode={mode}
+        onModeChange={setMode}
+        onViewChange={(next) => {
+          setSelection(NOTHING);
+          setView(next);
+        }}
+        onNew={() => {
+          setSelection(NOTHING);
+          store.replaceContent({ mermaid: 'flowchart LR\n', layout: newLayout() });
+        }}
+        onOpenExample={() => store.replaceContent(starterWorkspace())}
+        onImport={onImport}
+        onExport={onExport}
+      />
+      <main
+        className={`grid min-h-0 flex-1 ${
+          panel.isHidden
+            ? ''
+            : 'grid-rows-[clamp(6rem,var(--panel),100%-6rem)_minmax(0,1fr)] md:grid-cols-[clamp(12rem,var(--panel),100%-12rem)_minmax(0,1fr)] md:grid-rows-1'
+        }`}
+        style={{ '--panel': `${panel.size}%` } as CSSProperties}
+      >
+        {!panel.isHidden && (
+          <section
+            aria-label="Source"
+            className="relative flex min-h-0 min-w-0 flex-col border-b border-line-soft md:border-r md:border-b-0"
+          >
+            <div role="tablist" aria-label="Source" className="flex gap-1 border-b border-line-soft bg-surface px-3 pt-2">
+              {TABS.map(([id, name]) => (
+                <button
+                  key={id}
+                  id={`tab-${id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === id}
+                  aria-controls="source-panel"
+                  onClick={() => setTab(id)}
+                  className="cursor-pointer border-b-2 border-transparent px-2.5 pb-1.5 text-xs text-muted hover:text-ink aria-selected:border-accent aria-selected:text-ink"
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <div id="source-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="min-h-0 flex-1">
+              {tab === 'mermaid' ? (
+                <Editor
+                  key="mermaid"
+                  label="Mermaid source editor"
+                  language="mermaid"
+                  value={state.source}
+                  errors={state.errors}
+                  onChange={store.setSource}
+                  onUndo={undo}
+                  onRedo={store.redo}
+                />
+              ) : (
+                <Editor
+                  key={tab}
+                  label={tab === 'styles' ? 'Styles editor' : 'Layout editor'}
+                  language="json"
+                  value={code.text}
+                  errors={codeErrors}
+                  onChange={code.onChange}
+                  onUndo={undo}
+                  onRedo={store.redo}
+                />
+              )}
+            </div>
+            {messages}
+            {inspector}
+            <PanelEdge panel={panel} />
+          </section>
+        )}
+        <section aria-label="Diagram" className="relative min-h-0 min-w-0">
+          {/* Stays mounted under the classic view, so new nodes are still measured and placed. */}
+          <div className="h-full" inert={view === 'classic'}>
+            <ReactFlowProvider>
+              <Canvas
+                mode={mode}
+                store={store}
+                state={state}
+                selection={selection}
+                onSelect={setSelection}
+                onAdded={onAdded}
+                onProblem={setProblem}
+              />
+            </ReactFlowProvider>
+          </div>
+          {view === 'classic' && (
+            <ReactFlowProvider>
+              <ClassicView state={state} />
+            </ReactFlowProvider>
+          )}
+          {panel.isHidden && (
+            <>
+              {/* Over the diagram, so that selecting a card doesn't move it. */}
+              {inspector && (
+                <div className="absolute inset-x-3 bottom-3 z-10 flex max-h-1/2 flex-col overflow-hidden rounded-lg border border-line shadow-xl [&>aside]:max-h-none [&>aside]:border-0 md:top-3 md:bottom-auto md:left-auto md:max-h-[calc(100%-1.5rem)] md:w-96">
+                  {inspector}
+                </div>
+              )}
+              <div className="absolute inset-x-0 top-0 bg-surface">{messages}</div>
+            </>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function Notice({ children, action, onAction }: { children: React.ReactNode; action: string; onAction: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex items-center gap-4 border-b border-warning-line bg-warning px-4 py-2 text-sm text-warning-ink"
+    >
+      <p className="flex-1">{children}</p>
+      <button
+        type="button"
+        onClick={onAction}
+        className="cursor-pointer rounded border border-warning-line px-2 py-1 hover:bg-warning-hover"
+      >
+        {action}
+      </button>
+    </div>
+  );
+}

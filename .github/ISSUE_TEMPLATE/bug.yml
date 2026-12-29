@@ -1,0 +1,37 @@
+name: Problem
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: diagram
+    attributes:
+      label: Diagram
+      description: The smallest Mermaid diagram that shows the problem. This is public, so replace private names.
+      render: text
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where?
+      options:
+        - VS Code extension
+        - Markdown preview in VS Code
+        - Command line tool
+        - Browser extension on GitHub
+        - Standalone editor
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: Of Mermade, your system, and VS Code or your browser.
+      placeholder: Mermade 0.1.0, macOS 26, VS Code 1.130
+    validations:
+      required: true

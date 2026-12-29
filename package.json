@@ -1,0 +1,74 @@
+{
+  "name": "mermade",
+  "description": "Edit the layout of Mermaid flowcharts in your repository's Markdown files",
+  "license": "MIT",
+  "homepage": "https://github.com/jalmonter/mermade#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jalmonter/mermade.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jalmonter/mermade/issues"
+  },
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "mermade": "dist-cli/cli.js"
+  },
+  "files": [
+    "dist-cli"
+  ],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "pnpm typecheck && vite build",
+    "build:extension": "pnpm typecheck && vite build -c vite.extension.config.ts --mode content && vite build -c vite.extension.config.ts --mode viewer",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "pnpm typecheck && node e2e/run.mjs",
+    "set-version": "node scripts/version.mjs",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "build:cli": "pnpm typecheck && vite build -c vite.cli.config.ts --mode ui && vite build -c vite.cli.config.ts --mode server",
+    "build:vscode": "pnpm typecheck && vite build -c vite.vscode.config.ts --mode ui && vite build -c vite.vscode.config.ts --mode preview && vite build -c vite.vscode.config.ts --mode host",
+    "package:vscode": "pnpm build:vscode && node -e \"fs.mkdirSync('output/vscode', { recursive: true })\" && cd dist-vscode && pnpm dlx @vscode/vsce@4.1.1 package --no-dependencies -o ../output/vscode/",
+    "prepack": "pnpm build:cli"
+  },
+  "devDependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@dagrejs/dagre": "^3.1.5",
+    "@mermaid-js/diagram-flowchart": "13.0.0",
+    "@mermaid-js/mermaid-base": "13.0.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/vscode": "1.100.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@xyflow/react": "^13.1.0",
+    "codemirror": "^6.0.2",
+    "html-to-image": "^2.3.49",
+    "oxlint": "1.99.0",
+    "playwright-core": "^1.66.1",
+    "prettier": "3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@11.8.0"
+}

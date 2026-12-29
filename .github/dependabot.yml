@@ -1,0 +1,33 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # New releases wait a week, in case one turns out to be broken or compromised.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+    groups:
+      # Pinned to the same version, and checked by the parser's tests.
+      mermaid:
+        patterns: ['@mermaid-js/*']
+      minor-and-patch:
+        update-types: [minor, patch]
+        exclude-patterns: ['@mermaid-js/*']
+    ignore:
+      # Has to match the oldest VS Code that the extension supports.
+      - dependency-name: '@types/vscode'
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
