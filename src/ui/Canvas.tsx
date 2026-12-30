@@ -521,13 +521,18 @@ export function Canvas({
     });
   }, [store, drag, onProblem]);
 
+  // A selected card can be gone, for example after undoing it.
+  const chosenIds = new Set(
+    graph && selection.group !== undefined
+      ? nodesInGroup(graph, selection.group)
+      : graph?.nodes.map((n) => n.id).filter((id) => selection.nodes.has(id)),
+  );
   const groupSelected = () => {
-    const result = store.groupCards(selection.nodes);
+    const result = store.groupCards(chosenIds);
     onProblem?.('problem' in result ? result.problem : undefined);
     if ('id' in result) onAdded?.(result.id, 'group');
   };
 
-  const chosenIds = graph && selection.group !== undefined ? new Set(nodesInGroup(graph, selection.group)) : selection.nodes;
   const rectsOfChosen = () => new Map([...cardRects(store.getState())].filter(([id]) => chosenIds.has(id)));
   const move = (moves: Iterable<[string, Point]>) => store.moveNodes(moves, `arrange:${crypto.randomUUID()}`);
 

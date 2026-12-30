@@ -1359,6 +1359,8 @@ if (which === 'drag') {
   const note = inspector.getByRole('status');
   await choose('mail', 'mainCard');
   ok('no note while brackets stay text', (await note.count()) === 0);
+  // The card selected before this diagram replaced the last one is gone.
+  ok('cards that are gone are not counted', (await p.getByRole('toolbar', { name: 'Arrange cards' }).count()) === 0);
   await choose('mail', 'pillCard');
   ok(
     'says that text became a pill',
