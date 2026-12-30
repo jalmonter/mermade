@@ -1,7 +1,5 @@
 node_modules
 dist
-dist-extension
-dist-cli
 dist-vscode
 /output
 *.vsix

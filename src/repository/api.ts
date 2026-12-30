@@ -6,18 +6,6 @@ export interface DiagramRef {
   /** Position among all the Mermaid blocks in the file. */
   index: number;
 }
-export interface DiagramEntry extends DiagramRef {
-  line: number;
-  heading?: string;
-  name?: string;
-  hasLayout: boolean;
-  /** Another diagram has the same name. */
-  isDuplicate: boolean;
-}
-export interface DiagramList {
-  repository: string;
-  diagrams: DiagramEntry[];
-}
 /** What is on disk. */
 export interface DiagramFiles {
   source: string;

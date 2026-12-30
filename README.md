@@ -16,8 +16,7 @@ Mermade still sees a normal Mermaid diagram.
   <img alt="The Mermade editor, with a flowchart's Mermaid text on the left and its cards arranged on a canvas" src="docs/editor-light.png">
 </picture>
 
-> Mermade isn't on npm, the Chrome Web Store, or the VS Code Marketplace yet. For now, build it from this
-> repository, which needs [pnpm](https://pnpm.io/installation) and the Node version in `.nvmrc`.
+**[Try it in your browser](https://jalmonter.github.io/mermade/)**, or [use it in VS Code](#edit-diagrams-in-vs-code) to edit the diagrams in your files.
 
 ## How it works
 
@@ -44,16 +43,17 @@ flowchart LR
 GitHub draws this one as plain Mermaid. The picture at the top is the same text, with the layout saved in this repository's
 `.mermade` folder.
 
-## Edit diagrams in a repository
+## Edit diagrams in VS Code
 
-```sh
-pnpm install
-pnpm build:cli
-node dist-cli/cli.js ../my-repository
-```
+The extension isn't on the VS Code Marketplace yet, so build it from this repository. That needs
+[pnpm](https://pnpm.io/installation) and the Node version in `.nvmrc`.
 
-This opens an editor in your browser with every flowchart in the repository's Markdown files. Saving adds a name to the
-diagram and writes its layout:
+1. Run `pnpm install` and `pnpm package:vscode`.
+2. In VS Code, run **Extensions: Install from VSIX...** from the command palette and choose
+   `output/vscode/mermade-vscode-<version>.vsix`.
+3. Open a Markdown file and choose **Edit layout** above a flowchart.
+
+Saving adds a name to the diagram and writes its layout:
 
 ````markdown
 ```mermaid
@@ -69,24 +69,14 @@ flowchart LR
   styles.json              optional colors and styles for every diagram
 ```
 
-Commit both along with your Markdown. To give every diagram the same look, pick a theme or change a style in the editor and
-choose **Use for all diagrams**.
+Commit both along with your Markdown. VS Code's Markdown preview then shows the diagram with its saved layout. To give every
+diagram the same look, pick a theme or change a style in the editor and choose **Use for all diagrams**.
 
-## Edit diagrams in VS Code
+## Edit a diagram in your browser
 
-1. Run `pnpm install` and `pnpm package:vscode`.
-2. In VS Code, run **Extensions: Install from VSIX...** from the command palette and choose
-   `output/vscode/mermade-vscode-<version>.vsix`.
-3. Open a Markdown file and choose **Edit layout** above a flowchart.
-
-## See the layouts on GitHub
-
-The browser extension shows named diagrams on github.com with their saved layout. Readers can move cards around, but
-nothing is saved.
-
-1. Run `pnpm install` and `pnpm build:extension`.
-2. In Chrome, open `chrome://extensions` and turn on **Developer mode**.
-3. Choose **Load unpacked** and select the `dist-extension` folder.
+The [web editor](https://jalmonter.github.io/mermade/) needs no installation. Paste a flowchart into the code panel, arrange it,
+and use the **File** menu to export an image, the Mermaid text, or a file you can import again later. Your diagram stays in
+your browser and isn't uploaded.
 
 ## Contribute
 

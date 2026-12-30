@@ -1,4 +1,4 @@
-import { mount } from '../extension/viewer';
+import { mount } from './viewer';
 import type { PreviewDiagram } from './messages';
 
 /** Runs in VS Code's Markdown preview, and draws the diagrams that `preview.ts` left a place for. */

@@ -14,7 +14,7 @@ const NOTHING: Selection = { nodes: new Set(), edges: new Set() };
 const MARGIN = 32;
 /** Leaves room for the zoom buttons. */
 const LEFT_MARGIN = 60;
-/** Leaves room for the buttons. */
+/** Leaves room for the Reset button. */
 const TOP_MARGIN = 52;
 const MIN_HEIGHT = 160;
 const MAX_HEIGHT = 720;
@@ -30,8 +30,6 @@ export interface Options {
   layout?: string;
   styles?: string;
   name: string;
-  /** Adds a button for switching to the page's own drawing. */
-  onShowOriginal?: (visible: boolean) => void;
   onCrash: (error: unknown) => void;
 }
 
@@ -49,7 +47,7 @@ export function mount(host: HTMLElement, options: Options): () => void {
   const container = document.createElement('div');
   shadow.append(style, container);
   const root = createRoot(container, { onUncaughtError: options.onCrash });
-  root.render(<Viewer open={open} name={options.name} onShowOriginal={options.onShowOriginal} />);
+  root.render(<Viewer open={open} name={options.name} />);
   return () => root.unmount();
 }
 
@@ -63,37 +61,17 @@ function registerProperties() {
   document.head.append(style);
 }
 
-interface ViewerProps {
-  open: () => WorkspaceStore;
-  name: string;
-  onShowOriginal?: (visible: boolean) => void;
-}
-
-function Viewer({ open, name, onShowOriginal }: ViewerProps) {
+function Viewer({ open, name }: { open: () => WorkspaceStore; name: string }) {
   // Changes live only in this store, so opening a new one puts everything back.
   const [{ store, version }, setCurrent] = useState(() => ({ store: open(), version: 0 }));
   const mode = usePageMode();
-  const button = `${BUTTON} ${BUTTON_COLORS[mode]}`;
-  const [original, setOriginal] = useState(false);
-  const toggle = () => {
-    setOriginal(!original);
-    onShowOriginal?.(!original);
-  };
+  const button = `absolute top-2 right-2 z-10 ${BUTTON} ${BUTTON_COLORS[mode]}`;
   return (
     <div role="group" aria-label={`Diagram ${name}`} className="relative">
-      {!original && <Diagram key={version} store={store} mode={mode} />}
-      <div className={`flex justify-end gap-1.5 ${original ? 'pb-2' : 'absolute top-2 right-2 z-10'}`}>
-        {!original && (
-          <button type="button" className={button} onClick={() => setCurrent({ store: open(), version: version + 1 })}>
-            Reset
-          </button>
-        )}
-        {onShowOriginal && (
-          <button type="button" className={button} onClick={toggle}>
-            {original ? 'Show Mermade version' : "Show GitHub's version"}
-          </button>
-        )}
-      </div>
+      <Diagram key={version} store={store} mode={mode} />
+      <button type="button" className={button} onClick={() => setCurrent({ store: open(), version: version + 1 })}>
+        Reset
+      </button>
     </div>
   );
 }

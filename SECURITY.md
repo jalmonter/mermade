@@ -8,6 +8,5 @@ Only the latest version gets fixes.
 
 Mermade treats diagrams and layout files as untrusted, so these are examples of what to report:
 
-- A diagram or layout file that runs code or shows HTML, in the editor, the Markdown preview, or on GitHub.
+- A diagram or layout file that runs code or shows HTML, in the editor or the Markdown preview.
 - A repository that makes Mermade read or write files outside of it.
-- A website that can reach the editor started by the command line tool.

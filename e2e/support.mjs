@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 export const ROOT = dirname(import.meta.dirname);
@@ -67,27 +67,6 @@ export async function loadSample() {
   const sample = JSON.parse(serializeWorkspace(sampleWorkspace()));
   await vite.close();
   return sample;
-}
-
-/** Google Chrome no longer loads unpacked extensions, so this needs one of Playwright's own browsers. */
-export function findChromium() {
-  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
-  const cache = {
-    darwin: join(homedir(), 'Library/Caches/ms-playwright'),
-    linux: join(homedir(), '.cache/ms-playwright'),
-    win32: join(homedir(), 'AppData/Local/ms-playwright'),
-  }[process.platform];
-  if (!cache || !existsSync(cache)) return undefined;
-  const versions = readdirSync(cache)
-    .filter((name) => /^chromium-\d+$/.test(name))
-    .sort((a, b) => Number(b.slice(9)) - Number(a.slice(9)));
-  const programs = /[/\\](?:Google Chrome for Testing|Chromium|chrome|chrome\.exe)$/;
-  for (const version of versions) {
-    const files = readdirSync(join(cache, version), { recursive: true, withFileTypes: true });
-    const found = files.find((f) => f.isFile() && programs.test(join(f.parentPath, f.name)) && !/Frameworks/.test(f.parentPath));
-    if (found) return join(found.parentPath, found.name);
-  }
-  return undefined;
 }
 
 export function findVsCode() {

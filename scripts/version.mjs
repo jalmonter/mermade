@@ -11,7 +11,6 @@ const FIELD = /^( {2}"version": ")([^"]*)(")/gm;
 const FILES = {
   'package.json': FIELD,
   'src/vscode/static/package.json': FIELD,
-  'src/extension/static/manifest.json': FIELD,
   // The badge's label and its image.
   'README.md': /(\[Version |badge\/version-)(\d+\.\d+\.\d+)(\]|-)/g,
 };
@@ -19,7 +18,7 @@ const FILES = {
 const args = process.argv.slice(2);
 const isCheck = args[0] === '--check';
 const version = isCheck ? args[1]?.replace(/^v/, '') : args[0];
-// Chrome only accepts plain numbers.
+// VS Code's Marketplace only accepts plain numbers.
 if (!/^\d+\.\d+\.\d+$/.test(version ?? '')) fail(`"${version ?? ''}" isn't a version such as 0.2.0.`);
 
 for (const [file, pattern] of Object.entries(FILES)) {

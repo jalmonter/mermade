@@ -15,12 +15,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": [
-    "src",
-    "vite.config.ts",
-    "vite.extension.config.ts",
-    "vite.cli.config.ts",
-    "vite.vscode.config.ts",
-    "vite.license.ts"
-  ]
+  "include": ["src", "vite.config.ts", "vite.vscode.config.ts", "vite.license.ts"]
 }

@@ -42,7 +42,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      # The same files that CI built and tested in this run.
+      # The same file that CI built and tested in this run.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           # Named after the file, which has the version in it.
@@ -51,18 +51,12 @@ jobs:
           path: vscode
           # A .vsix is a zip file too, and has to stay one.
           skip-decompress: true
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: mermade-browser-extension
-          path: browser
-      - name: Name and check the files
+      - name: Name and check the file
         run: |
           version="${GITHUB_REF_NAME#v}"
           mkdir files
           mv vscode/* "files/mermade-vscode-$version.vsix"
-          (cd browser && zip -qr "../files/mermade-browser-extension-$version.zip" .)
           unzip -p "files/mermade-vscode-$version.vsix" extension/package.json | jq -e --arg v "$version" '.version == $v'
-          unzip -p "files/mermade-browser-extension-$version.zip" manifest.json | jq -e --arg v "$version" '.version == $v'
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}

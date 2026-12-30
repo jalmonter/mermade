@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { diagramName, layoutFile, NAME_RULE, readRepoLayout, readSharedStyles, stylesFile, withName } from '../core/repo';
 import { WorkspaceStore, type WorkspaceState } from '../core/store';
 import { App } from './App';
-import { GlyphIcon } from './controls';
 import type { DiagramFiles, DiagramRef, OpenedDiagram, SavedDiagram, SaveRequest } from '../repository/api';
 
 export interface Backend {
@@ -17,12 +16,11 @@ interface Props {
   backend: Backend;
   /** Called with what a save would write, or nothing when there are no unsaved changes. */
   onDraftChange: (draft?: SaveRequest) => void;
-  backHref?: string;
   /** Opens the Markdown file, where that is possible. */
   onShowSource?: () => void;
 }
 
-export function DiagramEditor({ diagram, backend, onDraftChange, backHref, onShowSource }: Props) {
+export function DiagramEditor({ diagram, backend, onDraftChange, onShowSource }: Props) {
   const [opened, setOpened] = useState<{ files: OpenedDiagram; store: WorkspaceStore }>();
   const [problem, setProblem] = useState<string>();
   const { file, index } = diagram;
@@ -41,24 +39,11 @@ export function DiagramEditor({ diagram, backend, onDraftChange, backHref, onSho
 
   if (opened) {
     const { files, store } = opened;
-    return (
-      <Editing
-        key={store.id}
-        files={files}
-        store={store}
-        onReload={load}
-        {...{ backend, onDraftChange, backHref, onShowSource }}
-      />
-    );
+    return <Editing key={store.id} files={files} store={store} onReload={load} {...{ backend, onDraftChange, onShowSource }} />;
   }
   return (
     <main className="min-h-full bg-surface px-6 py-10 text-sm text-ink">
       {problem && <p role="alert">Couldn't open this diagram. {problem}</p>}
-      {backHref && (
-        <a href={backHref} className="mt-4 inline-block text-link hover:underline">
-          ← All diagrams
-        </a>
-      )}
     </main>
   );
 }
@@ -76,7 +61,7 @@ interface EditingProps extends Omit<Props, 'diagram'> {
   onReload: () => void;
 }
 
-function Editing({ files, store, onReload, backend, onDraftChange, backHref, onShowSource }: EditingProps) {
+function Editing({ files, store, onReload, backend, onDraftChange, onShowSource }: EditingProps) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [{ index, source: baseSource, layout: baseLayout, styles: baseStyles }, setBase] = useState<
     DiagramFiles & { index: number }
@@ -171,16 +156,6 @@ function Editing({ files, store, onReload, backend, onDraftChange, backHref, onS
           repositoryBar={{
             title: (
               <div className="flex min-w-0 items-center gap-2 text-xs">
-                {backHref && (
-                  <a
-                    href={backHref}
-                    aria-label="All diagrams"
-                    title="All diagrams"
-                    className="flex h-7 shrink-0 items-center rounded-md px-1.5 text-muted hover:bg-hover hover:text-ink"
-                  >
-                    <GlyphIcon name="back" />
-                  </a>
-                )}
                 {onShowSource ? (
                   <button
                     type="button"

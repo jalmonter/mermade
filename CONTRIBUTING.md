@@ -23,23 +23,18 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` runs the standalone editor, which updates as you change the code. Most of the code can be worked on there. To try
-the others:
-
-| Part | How to run it |
-| :--- | :--- |
-| VS Code extension | Open this folder in VS Code and press `F5`. A second window opens with the extension. After a change, stop it and press `F5` again. |
-| Command line tool | `pnpm build:cli`, then `node dist-cli/cli.js <folder>` with a Git repository that has Markdown files |
-| Browser extension | `pnpm build:extension`, then load the `dist-extension` folder in `chrome://extensions` |
+`pnpm dev` runs the web editor, which updates as you change the code. Most of the code can be worked on there. To try the
+VS Code extension, open this folder in VS Code and press `F5`. A second window opens with the extension. After a change, stop
+it and press `F5` again.
 
 ## Find your way around
 
 | Folder | What is in it |
 | :--- | :--- |
 | `src/core` | Everything that isn't about the screen: reading and changing Mermaid text, layouts, styles, and undo. No React. |
-| `src/ui` | The editor's React components, shared by every version of Mermade |
+| `src/ui` | The editor's React components, shared by the web editor and VS Code |
 | `src/repository` | Finding diagrams in Markdown files, and saving them |
-| `src/cli`, `src/vscode`, `src/extension` | The command line tool, the VS Code extension, and the browser extension |
+| `src/vscode` | The VS Code extension, with its Markdown preview |
 | `e2e` | Browser tests |
 
 Some rules matter more than the rest:
@@ -63,9 +58,8 @@ If you changed how something looks or behaves on screen, also run the browser te
 and VS Code, and take a minute or two:
 
 ```sh
-pnpm exec playwright-core install chromium   # once
-pnpm test:e2e                                # everything
-pnpm test:e2e app                            # or one of app, cli, github, vscode
+pnpm test:e2e        # everything
+pnpm test:e2e app    # or one of app, vscode
 ```
 
 Their screenshots go in `e2e/output`. Without a Mac, say so in the pull request, and a maintainer will run them.
@@ -75,7 +69,7 @@ Their screenshots go in `e2e/output`. Without a Mac, say so in the pull request,
 - Keep it to one change, and add a test that fails without it. Core code has unit tests next to it, and things that need a
   browser go in `e2e`.
 - Update the README files if people would notice the change.
-- If the editor looks different, retake the README's pictures with `pnpm build:cli && node scripts/picture.mjs`.
+- If the editor looks different, retake the README's pictures with `pnpm build && node scripts/picture.mjs`.
 - Add a line to `src/vscode/static/CHANGELOG.md` if people who use the VS Code extension would notice.
 - Write commit messages as [Conventional Commits](https://www.conventionalcommits.org), in 60 characters or less, such as
   `fix: keep arrows attached when a card moves`.
@@ -86,8 +80,9 @@ By contributing, you agree that your work is shared under the [MIT license](LICE
 
 For maintainers:
 
-1. Run `pnpm set-version 0.2.0`, which updates the package, both extensions, and the badge in the README. Add the version to
+1. Run `pnpm set-version 0.2.0`, which updates the package, the extension, and the badge in the README. Add the version to
    the changelog, and commit that.
 2. Create and push the tag `v0.2.0`.
 
-GitHub then runs every test and creates a release with the VS Code and browser extensions attached.
+GitHub then runs every test and creates a release with the VS Code extension attached. The web editor doesn't wait for a
+release: every push to `main` publishes it.

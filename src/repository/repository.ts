@@ -3,7 +3,7 @@ import { lstat, mkdir, readdir, readFile, realpath, writeFile } from 'node:fs/pr
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { diagramName, layoutPath, readRepoLayout, readSharedStyles, STYLES_PATH } from '../core/repo';
-import type { DiagramEntry, DiagramList, DiagramRef, OpenedDiagram, SavedDiagram, SaveRequest } from './api';
+import type { DiagramRef, OpenedDiagram, SavedDiagram, SaveRequest } from './api';
 import { findBlocks, isFlowchart, replaceBlock } from './markdown';
 
 const MARKDOWN = /\.(?:md|markdown)$/i;
@@ -37,17 +37,6 @@ export class Repository {
   constructor(root: string, openFiles?: OpenFiles) {
     this.root = root;
     this.openFiles = openFiles;
-  }
-
-  async list(): Promise<DiagramList> {
-    const found = await this.scan();
-    const counts = new Map<string, number>();
-    for (const { name } of found) if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
-    const diagrams = found.map(async ({ source, ...entry }): Promise<DiagramEntry> => {
-      const layout = entry.name && (await this.readOptional(layoutPath(entry.name)));
-      return { ...entry, hasLayout: layout !== undefined, isDuplicate: (counts.get(entry.name ?? '') ?? 0) > 1 };
-    });
-    return { repository: basename(this.root), diagrams: await Promise.all(diagrams) };
   }
 
   async open(ref: DiagramRef): Promise<OpenedDiagram> {

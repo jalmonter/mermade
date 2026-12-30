@@ -22,9 +22,7 @@ body:
       options:
         - VS Code extension
         - Markdown preview in VS Code
-        - Command line tool
-        - Browser extension on GitHub
-        - Standalone editor
+        - Web editor
     validations:
       required: true
   - type: input

@@ -1,29 +1,30 @@
 /**
- * Builds everything, then runs the browser tests at the same time: `pnpm test:e2e [app] [cli] [github] [vscode]`.
- * The GitHub test opens a public page on github.com, so it needs a network connection.
+ * Builds everything, then runs the browser tests at the same time: `pnpm test:e2e [app] [vscode]`.
  */
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
-import { findChromium, findVsCode, OUT, ROOT, tempFolder } from './support.mjs';
+import { findVsCode, OUT, ROOT, tempFolder } from './support.mjs';
 
 const SCENARIOS = ['drag', 'edit', 'sub', 'inspect', 'files', 'code', 'look', 'classic', 'shapes', 'panel', 'build', 'groups'];
 const PORT = '5199';
+/** In a folder, like on GitHub Pages. */
+const BASE = '/mermade/';
+const URL = `http://127.0.0.1:${PORT}${BASE}`;
 const site = tempFolder('site');
 const vite = (...args) => ['pnpm', 'exec', 'vite', ...args];
-const both = (config, ...modes) => modes.map((mode) => vite('build', '-c', `vite.${config}.config.ts`, '--mode', mode));
 const suites = {
   app: { builds: [vite('build', '--outDir', site, '--emptyOutDir')], tests: SCENARIOS.map((name) => ['app.mjs', name]) },
-  cli: { builds: both('cli', 'ui', 'server'), tests: [['cli.mjs']] },
-  github: { builds: both('extension', 'content', 'viewer'), tests: [['github.mjs']] },
-  vscode: { builds: both('vscode', 'ui', 'preview', 'host'), tests: [['vscode.mjs'], ['preview.mjs']] },
+  vscode: {
+    builds: ['ui', 'preview', 'host'].map((mode) => vite('build', '-c', 'vite.vscode.config.ts', '--mode', mode)),
+    tests: [['vscode.mjs'], ['sharing.mjs'], ['preview.mjs']],
+  },
 };
 
 const chosen = process.argv.slice(2);
 const unknown = chosen.filter((name) => !Object.hasOwn(suites, name));
 if (unknown.length > 0) throw new Error(`No such test: ${unknown.join(', ')}. Choose from ${Object.keys(suites).join(', ')}.`);
 const missing = {
-  github: !findChromium() && "Playwright's Chromium isn't installed. Run `pnpm exec playwright-core install chromium`.",
   vscode: !findVsCode() && "VS Code wasn't found. Set VSCODE_PATH and VSCODE_COMMAND.",
 };
 const names = (chosen.length > 0 ? chosen : Object.keys(suites)).filter((name) => {
@@ -37,7 +38,7 @@ if (process.env.CI && Object.keys(missing).some((name) => missing[name] && chose
 const LIMIT = 240_000;
 const run = ([command, ...args]) =>
   new Promise((resolve) => {
-    const child = spawn(command, args, { cwd: ROOT, env: { ...process.env, E2E_URL: `http://127.0.0.1:${PORT}/` } });
+    const child = spawn(command, args, { cwd: ROOT, env: { ...process.env, E2E_URL: URL } });
     let output = '';
     child.stdout.on('data', (data) => (output += data));
     child.stderr.on('data', (data) => (output += data));
@@ -68,9 +69,9 @@ if (problem) {
 
 let server;
 if (names.includes('app')) {
-  const options = ['--outDir', site, '--port', PORT, '--strictPort', '--host', '127.0.0.1'];
+  const options = ['--base', BASE, '--outDir', site, '--port', PORT, '--strictPort', '--host', '127.0.0.1'];
   server = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), 'preview', ...options], { cwd: ROOT });
-  for (let i = 0; i < 50 && !(await fetch(`http://127.0.0.1:${PORT}/`).catch(() => undefined)); i++) {
+  for (let i = 0; i < 50 && !(await fetch(URL).catch(() => undefined)); i++) {
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
 }
@@ -83,7 +84,7 @@ async function work() {
     const { code, output } = await run([process.execPath, join(ROOT, 'e2e', file), ...args]);
     const lines = output.split('\n');
     passed += lines.filter((line) => line.startsWith('PASS')).length;
-    const label = [next.name, ...args].join(' ');
+    const label = [file.replace('.mjs', ''), ...args].join(' ');
     if (code === 0) console.log(`ok      ${label}`);
     else {
       failed++;

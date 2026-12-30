@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 
-/** Adds the project's license to an extension's folder. npm adds it to the command line tool by itself. */
+/** Adds the project's license to the extension's folder. */
 export const license = (): Plugin => ({
   name: 'mermade-license',
   generateBundle() {

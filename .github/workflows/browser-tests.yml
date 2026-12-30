@@ -23,8 +23,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: App, command line tool, and GitHub
-            suites: app cli github
+          - name: Web editor
+            suites: app
           - name: VS Code
             suites: vscode
     steps:
@@ -37,9 +37,6 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Install Chromium
-        if: ${{ contains(matrix.suites, 'github') }}
-        run: pnpm exec playwright-core install chromium
       - name: Install VS Code
         if: ${{ contains(matrix.suites, 'vscode') }}
         run: brew install --cask visual-studio-code

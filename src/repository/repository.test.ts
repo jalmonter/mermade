@@ -1,12 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { request } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findRoot, Repository } from './repository';
-import { startServer } from '../cli/server';
 
 // Every scan starts Git, which can be slow on a busy computer.
 vi.setConfig({ testTimeout: 20_000 });
@@ -30,12 +27,19 @@ afterEach(() => rmSync(root, { recursive: true }));
 const save = (over: object = {}) =>
   repo.save({ file: 'README.md', index: 0, source: NAMED, layout: LAYOUT, base: { source: FLOW }, ...over });
 
+/** Whether the first diagram of a file can be opened. */
+const opens = (file: string) =>
+  repo.open({ file, index: 0 }).then(
+    () => true,
+    () => false,
+  );
+
 describe('Repository', () => {
-  it('lists flowcharts, and suggests a name from the heading', async () => {
+  it('finds flowcharts, and suggests a name from the heading', async () => {
     mkdirSync(path('node_modules'));
     writeFileSync(path('node_modules/x.md'), DOC);
     writeFileSync(path('other.md'), '```mermaid\nsequenceDiagram\n```\n');
-    expect((await repo.list()).diagrams).toMatchObject([{ file: 'README.md', index: 0, line: 3, hasLayout: false }]);
+    expect(await Promise.all(['README.md', 'node_modules/x.md', 'other.md'].map(opens))).toEqual([true, false, false]);
     expect(await repo.open({ file: 'README.md', index: 0 })).toMatchObject({ source: FLOW, suggestedName: 'chat-flow' });
   });
 
@@ -46,7 +50,7 @@ describe('Repository', () => {
     writeFileSync(path('ignored.md'), DOC);
     writeFileSync(path('.gitignore'), 'ignored.md\n');
     expect(await findRoot(path('docs'))).toBe(root);
-    expect((await repo.list()).diagrams.map((d) => d.file)).toEqual(['README.md', 'docs/a.md']);
+    expect(await Promise.all(['README.md', 'docs/a.md', 'ignored.md'].map(opens))).toEqual([true, true, false]);
   });
 
   it('saves the layout, and only the name into the Markdown', async () => {
@@ -86,7 +90,7 @@ describe('Repository', () => {
     writeFileSync(join(outside, 'x.md'), DOC);
     symlinkSync(join(outside, 'x.md'), path('link.md'));
     symlinkSync(outside, path('.mermade'));
-    expect((await repo.list()).diagrams).toHaveLength(1);
+    expect(await Promise.all(['README.md', 'link.md'].map(opens))).toEqual([true, false]);
     await expect(save()).rejects.toThrow(/outside this repository/);
     expect(existsSync(join(outside, 'layouts/chat.json'))).toBe(false);
     rmSync(outside, { recursive: true });
@@ -120,7 +124,7 @@ describe('Repository', () => {
 
   it('refuses files that are not UTF-8', async () => {
     writeFileSync(path('README.md'), Buffer.concat([Buffer.from(DOC), Buffer.from([0xe9])]));
-    expect((await repo.list()).diagrams).toEqual([]);
+    expect(await opens('README.md')).toBe(false);
   });
 
   it('follows a diagram that moved, unless that is ambiguous', async () => {
@@ -149,32 +153,5 @@ describe('Repository', () => {
   it('runs saves one at a time', async () => {
     const results = await Promise.allSettled([save(), save()]);
     expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected']);
-  });
-});
-
-describe('server', () => {
-  it('answers only its own page', async () => {
-    const ui = mkdtempSync(join(tmpdir(), 'mermade-ui-'));
-    writeFileSync(join(ui, 'cli.html'), 'page');
-    const server = await startServer(repo, ui, 0);
-    const { port } = server.address() as AddressInfo;
-    const get = (url: string, headers: Record<string, string> = {}, method = 'GET') =>
-      new Promise<number>((resolve, reject) => {
-        request({ host: '127.0.0.1', port, path: url, method, headers }, (r) => {
-          r.resume();
-          resolve(r.statusCode!);
-        })
-          .on('error', reject)
-          .end();
-      });
-    expect(await get('/')).toBe(200);
-    expect(await get('/api/diagrams')).toBe(200);
-    expect(await get('/api/diagrams', { Host: 'evil.example' })).toBe(403);
-    expect(await get('/api/diagrams', { Origin: 'https://evil.example' })).toBe(403);
-    expect(await get('/api/diagram', { 'Content-Type': 'text/plain' }, 'POST')).toBe(415);
-    expect(await get('/../README.md')).toBe(404);
-    expect(await get('/%2e%2e/README.md')).toBe(404);
-    server.close();
-    rmSync(ui, { recursive: true });
   });
 });

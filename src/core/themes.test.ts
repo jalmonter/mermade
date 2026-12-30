@@ -24,8 +24,8 @@ it.each(THEME_NAMES)('%s is readable', (name) => {
   const check = (what: string, text: string, background: string, least: number) => {
     if (contrast(text, background) < least) unreadable.push(`${what} ${contrast(text, background).toFixed(2)}`);
   };
-  // The app, GitHub, and VS Code, on light and dark pages.
-  const pages = { light: ['#ffffff', '#f8f8f8'], dark: ['#0e1014', '#0d1117', '#1f1f1f'] };
+  // The app and VS Code, on light and dark pages.
+  const pages = { light: ['#ffffff', '#f8f8f8'], dark: ['#0e1014', '#1f1f1f'] };
   for (const mode of PAGE_MODES) {
     const { canvas, arrow, label } = colors[mode];
     expect(canvas).toBe(PAGE);

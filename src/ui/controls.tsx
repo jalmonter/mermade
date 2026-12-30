@@ -8,7 +8,6 @@ const PATHS = {
   arrange: 'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z',
   file: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8ZM14 3v5h5',
   export: 'M12 15V3M7.5 7.5 12 3l4.5 4.5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6',
-  back: 'M19 12H5M11 6l-6 6 6 6',
   code: 'M4 5h16v14H4ZM10 5v14',
   add: 'M12 5v14M5 12h14',
   chevron: 'm7 10 5 5 5-5',
