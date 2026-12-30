@@ -76,7 +76,7 @@ diagram the same look, pick a theme or change a style in the editor and choose *
 
 The [web editor](https://jalmonter.github.io/mermade/) needs no installation. Paste a flowchart into the code panel, arrange it,
 and use the **File** menu to export an image, the Mermaid text, or a file you can import again later. Your diagram stays in
-your browser and isn't uploaded. To share it, copy a link from the **File** menu: the diagram is inside the link itself.
+your browser and isn't uploaded.
 
 ## Contribute
 

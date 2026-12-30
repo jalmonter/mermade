@@ -21,7 +21,7 @@ const SCENARIOS = [
   'groups',
   'canvas',
   'arrange',
-  'share',
+  'copy',
 ];
 const PORT = '5199';
 /** In a folder, like on GitHub Pages. */

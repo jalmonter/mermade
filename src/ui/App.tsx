@@ -3,18 +3,17 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type C
 import { flushSync } from 'react-dom';
 import type { Arrangement } from '../core/arrange';
 import { importFile } from '../core/files';
-import { LONG_LINK, makeLink, WEB_EDITOR } from '../core/link';
 import { starterWorkspace } from '../core/starter';
 import type { Direction, SourceError } from '../core/parse';
 import type { WorkspaceState, WorkspaceStore } from '../core/store';
-import { newLayout, serializeLayout, serializeWorkspace, type Workspace } from '../core/workspace';
+import { newLayout, serializeLayout, serializeWorkspace } from '../core/workspace';
 import { Canvas, type Selection } from './Canvas';
 import { classicFile } from './classicPicture';
 import { ClassicView } from './ClassicView';
 import { Editor } from './Editor';
 import type { Editing } from './InlineText';
 import { Inspector } from './Inspector';
-import { captureDiagram, copy, download } from './files';
+import { captureDiagram, copyImage, download } from './files';
 import { PanelEdge } from './PanelEdge';
 import { usePanel } from './usePanel';
 import { usePageMode } from './usePageMode';
@@ -39,19 +38,16 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 interface AppProps {
   store: WorkspaceStore;
   loadProblem?: string;
-  /** Something good to know, shown for a moment. */
-  loadNews?: string;
-  /** The reader's own diagram, if the open one, with this ID, came from a link. */
-  findOwnDiagram?: (openId: string) => Workspace | undefined;
   /** Shown in place of the title when the diagram belongs to a repository, which then does the saving. */
   repositoryBar?: RepositoryBar;
 }
 
-export function App({ store, loadProblem, loadNews, findOwnDiagram, repositoryBar }: AppProps) {
+export function App({ store, loadProblem, repositoryBar }: AppProps) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const saveProblem = useAutosave(store, !repositoryBar);
   const [problem, setProblem] = useState(loadProblem);
-  const [news, setNews] = useState(loadNews);
+  /** Something good to know, shown for a moment. */
+  const [news, setNews] = useState<string>();
   useEffect(() => {
     if (news === undefined) return;
     const timer = setTimeout(() => setNews(undefined), NEWS_TIME);
@@ -164,37 +160,17 @@ export function App({ store, loadProblem, loadNews, findOwnDiagram, repositoryBa
     return captureDiagram(format);
   };
 
-  const onCopy = async (what: 'link' | 'image') => {
+  const onCopyImage = async () => {
     try {
-      let length = 0;
-      if (what === 'image') {
-        // Large diagrams take a moment.
-        setNews('Copying the image…');
-        await copy('image/png', view === 'classic' ? classicFile(state.source, 'png') : capture('png'));
-      } else {
-        const link = makeLink(repositoryBar ? WEB_EDITOR : location.href, workspace);
-        const asBlob = async () => new Blob([await link], { type: 'text/plain' });
-        await copy('text/plain', asBlob());
-        ({ length } = await link);
-      }
+      // Large diagrams take a moment.
+      setNews('Copying the image…');
+      await copyImage(view === 'classic' ? classicFile(state.source, 'png') : capture('png'));
+      setNews('Image copied.');
       setProblem(undefined);
-      if (what === 'image') setNews('Image copied.');
-      else if (length <= LONG_LINK) setNews('Link copied. Anyone who has it can see this diagram.');
-      else setNews(`Link copied. It has ${length.toLocaleString()} characters, which some apps cut off.`);
     } catch (error) {
       setNews(undefined);
-      setProblem(`Couldn't copy the ${what}. ${messageOf(error)}`);
+      setProblem(`Couldn't copy the image. ${messageOf(error)}`);
     }
-  };
-
-  const { diagramId } = state.layout;
-  const canGoBack = useMemo(() => findOwnDiagram?.(diagramId) !== undefined, [findOwnDiagram, diagramId]);
-  const goBack = () => {
-    // Read it again, because it may have changed in another tab.
-    const own = findOwnDiagram?.(diagramId);
-    if (!own) return;
-    setSelection(NOTHING);
-    store.replaceContent(own);
   };
 
   const onExport = async (format: ExportFormat) => {
@@ -287,8 +263,7 @@ export function App({ store, loadProblem, loadNews, findOwnDiagram, repositoryBa
         onOpenExample={() => store.replaceContent(starterWorkspace())}
         onImport={onImport}
         onExport={onExport}
-        onCopy={onCopy}
-        onBack={canGoBack ? goBack : undefined}
+        onCopyImage={onCopyImage}
       />
       <main
         className={`grid min-h-0 flex-1 ${

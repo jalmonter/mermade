@@ -1,7 +1,6 @@
 /** Shared styles and refused saves in the VS Code extension, in a repository with two diagrams. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { inflateRawSync } from 'node:zlib';
 import { makeRepository, noProblems, ok, OUT as out, tempFolder } from './support.mjs';
 import { openVsCode } from './vscodeWindow.mjs';
 
@@ -137,22 +136,11 @@ try {
   for (let i = 0; i < 4; i++) await f.getByRole('button', { name: 'Undo' }).click();
   await eventually('and undone', async () => !(await text()).includes('b2'), text);
 
-  // Links go to the web editor, since VS Code has no address of its own.
-  const share = async (name) => {
-    await f.locator('summary', { hasText: 'Export' }).click();
-    await f.getByRole('button', { name, exact: true }).click();
-    await until(async () =>
-      (await f.getByTestId('news').innerText()).startsWith(name.split(' ')[1] === 'link' ? 'Link' : 'Image'),
-    );
-  };
-  await share('Copy link');
-  const link = await f.evaluate(() => navigator.clipboard.readText());
-  ok('a link can be copied', link.startsWith('https://jalmonter.github.io/mermade/#diagram='), link.slice(0, 80));
-  const packed = JSON.parse(inflateRawSync(Buffer.from(link.split('#diagram=')[1], 'base64url')).toString());
-  ok('with this diagram', packed.mermaid.includes('Billing'), packed.mermaid);
-  await share('Copy image');
+  await f.locator('summary', { hasText: 'Export' }).click();
+  await f.getByRole('button', { name: 'Copy image', exact: true }).click();
+  await until(async () => (await f.getByTestId('news').innerText()) === 'Image copied.');
   const types = await f.evaluate(async () => (await navigator.clipboard.read()).flatMap((item) => item.types));
-  ok('and an image', types.includes('image/png'), types);
+  ok('a diagram can be copied as an image', types.includes('image/png'), types);
 
   const before = rd('README.md');
   await f.locator('.cm-line').first().click();
