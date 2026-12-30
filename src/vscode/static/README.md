@@ -22,6 +22,8 @@ without Mermade still sees a normal Mermaid diagram.
   change a card's shape. Pasting into a text file gives plain Mermaid.
 - **Line things up:** guides appear while you drag, and selected cards can be aligned, spaced evenly or tidied up. Turn the
   whole diagram to run down instead of right. You see a new arrangement before you keep it.
+- **Share:** copy a diagram as an image, or as a link that opens it in the web editor. The diagram is inside the link and is
+  not uploaded, but anyone with the link can see it.
 - **Group cards:** select several with Cmd or Ctrl and click **Group**. Drag cards in and out of a group, and click its title
   to rename, ungroup or delete it.
 - **Preview the whole file:** VS Code's Markdown preview draws your flowcharts with their saved layouts. Drag cards to look

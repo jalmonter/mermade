@@ -1000,6 +1000,115 @@ if (which === 'drag') {
   ok('groups line up as well', Math.abs(moved.cx - C.cx) < 0.5 && (await lines()).length > 0, [moved, C, await lines()]);
   await drop();
   ok('with their cards', apart(await box('e'), await box('f')) === inside);
+} else if (which === 'share') {
+  /** Someone else's browser, or this one's own storage with `keep`. */
+  const visit = async (options = {}) => {
+    const context = await b.newContext({ viewport: { width: 1440, height: 860 }, colorScheme: 'dark', ...options });
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const page = await context.newPage();
+    page.setDefaultTimeout(6000);
+    page.on('console', (m) => ['error', 'warning'].includes(m.type()) && logs.push(m.text()));
+    page.on('pageerror', (e) => logs.push('PAGEERROR ' + e.message));
+    const ready = () => page.waitForSelector('.react-flow__node-card > :not(.opacity-0)').then(() => page.waitForTimeout(500));
+    return {
+      page,
+      go: async (url) => {
+        await page.goto(url);
+        await ready();
+      },
+      ready,
+      file: async (name) => {
+        await page.locator('summary', { hasText: 'File' }).click();
+        await page.getByRole('button', { name, exact: true }).click();
+        await page.waitForTimeout(400);
+      },
+      menuHas: async (name) => {
+        await page.locator('summary', { hasText: 'File' }).click();
+        const has = (await page.getByRole('button', { name, exact: true }).count()) === 1;
+        await page.locator('summary', { hasText: 'File' }).click();
+        return has;
+      },
+      news: () => page.getByTestId('news').innerText(),
+      text: () => page.locator('.cm-content').innerText(),
+      write: async (line) => {
+        await page.locator('.cm-content').click();
+        await page.keyboard.press('Meta+ArrowDown');
+        await page.keyboard.type(line);
+        await page.waitForTimeout(900);
+      },
+      places: () =>
+        page.$$eval('.react-flow__node', (ns) => JSON.stringify(ns.map((n) => [n.dataset.id, n.style.transform]).sort())),
+      image: () =>
+        page.evaluate(async () => {
+          const [item] = await navigator.clipboard.read();
+          const { width, height } = await createImageBitmap(await item.getType('image/png'));
+          return [width, height];
+        }),
+    };
+  };
+  const me = await visit();
+  await me.go(URL_);
+  await me.write('\n  extra["Mine 🎉"]');
+  await me.page.locator('[data-id=extra]').click();
+  await me.page.keyboard.press('ArrowDown');
+  await me.page.waitForTimeout(500);
+  const [mine, myPlaces] = [await me.text(), await me.places()];
+  await me.file('Copy link');
+  ok('says that the link was copied', (await me.news()).startsWith('Link copied.'), await me.news());
+  await me.page.screenshot({ path: `${out}/share-copied.png` });
+  const link = await me.page.evaluate(() => navigator.clipboard.readText());
+  ok('the link opens this editor', link.startsWith(`${URL_}#diagram=`), link.slice(0, 80));
+
+  const friend = await visit();
+  await friend.go(link);
+  ok('someone else sees the same diagram', (await friend.text()) === mine && (await friend.places()) === myPlaces);
+  ok('and the address is clean', friend.page.url() === URL_, friend.page.url());
+  ok('without a way back to nothing', !(await friend.menuHas('Back to my diagram')));
+
+  // Someone with a diagram of their own.
+  const other = await visit();
+  await other.go(URL_);
+  await other.write('\n  own["Do not lose this"]');
+  const own = await other.text();
+  const ownPlaces = await other.places();
+  // Into the open tab, which only changes the part after the #.
+  await other.page.evaluate((url) => (location.href = url), link);
+  await until(async () => (await other.text().catch(() => '')) === mine);
+  await other.ready();
+  ok('a link can be pasted in an open tab', (await other.text()) === mine);
+  ok('says where the other diagram is', (await other.news()).includes('File menu'), await other.news());
+  await other.write('\n  later["Changed"]');
+  await other.page.reload();
+  await other.ready();
+  ok('changes to a shared diagram are kept', (await other.text()).includes('Changed'));
+  await other.file('Back to my diagram');
+  ok('your own diagram is a click away', (await other.text()) === own && (await other.places()) === ownPlaces);
+  ok('and then there is nothing to go back to', !(await other.menuHas('Back to my diagram')));
+  await other.page.reload();
+  await other.ready();
+  ok('and it stays open', (await other.text()) === own);
+
+  await other.page.goto('about:blank');
+  await other.go(link.slice(0, -30));
+  const alert = await other.page.getByRole('alert').innerText();
+  ok('a damaged link changes nothing', alert.includes('cut off') && (await other.text()) === own, alert);
+
+  // Images
+  await me.page.locator('[data-id=extra]').click();
+  await me.file('Copy image');
+  await until(async () => (await me.news()) === 'Image copied.');
+  ok('says that the image was copied', (await me.news()) === 'Image copied.', await me.news());
+  const [w, h] = await me.image();
+  ok('the image has the whole diagram', w > 2000 && h > 500, [w, h]);
+  await me.page.getByRole('button', { name: 'Classic' }).click();
+  await me.page.waitForTimeout(1500);
+  await me.file('Copy image');
+  await until(async () => (await me.news()) === 'Image copied.');
+  await until(async () => (await me.image())[0] !== w);
+  ok('the classic view has its own image', (await me.image())[0] !== w, await me.image());
+  await me.file('New diagram');
+  await me.page.locator('summary', { hasText: 'File' }).click();
+  ok('an empty diagram has no image', await me.page.getByRole('button', { name: 'Copy image' }).isDisabled());
 } else if (which === 'look') {
   const css = (sel, k) => p.$eval(sel, (n, k) => getComputedStyle(n)[k], k),
     card = (id) => `[data-id=${id}] [data-style]`,

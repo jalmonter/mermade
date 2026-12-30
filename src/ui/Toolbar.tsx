@@ -71,6 +71,9 @@ interface Props {
   onOpenExample: () => void;
   onImport: (file: File) => void;
   onExport: (format: ExportFormat) => void;
+  onCopy: (what: 'link' | 'image') => void;
+  /** Missing unless a diagram from a link is open, and there is another one to go back to. */
+  onBack?: () => void;
 }
 
 export function Toolbar({
@@ -88,16 +91,30 @@ export function Toolbar({
   onOpenExample,
   onImport,
   onExport,
+  onCopy,
+  onBack,
 }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const colors = resolveColors(mode, state.layout);
   const grid = state.layout.grid ?? DEFAULT_GRID;
   const grids = GRIDS.some(([size]) => size === grid) ? GRIDS : [...GRIDS, [grid, `${grid} px`] as const];
-  const exports = EXPORTS.map(([format, name]) => (
-    <MenuItem key={format} onClick={() => onExport(format)}>
-      {name}
-    </MenuItem>
-  ));
+  const hasCards = (state.graph?.nodes.length ?? 0) > 0;
+  const exports = (
+    <>
+      <MenuHeading>Share</MenuHeading>
+      <MenuItem onClick={() => onCopy('link')}>Copy link</MenuItem>
+      <MenuItem onClick={() => onCopy('image')} disabled={!hasCards}>
+        Copy image
+      </MenuItem>
+      <MenuDivider />
+      <MenuHeading>Export</MenuHeading>
+      {EXPORTS.map(([format, name]) => (
+        <MenuItem key={format} onClick={() => onExport(format)}>
+          {name}
+        </MenuItem>
+      ))}
+    </>
+  );
   return (
     // Above the canvas, so the menus are too.
     <header className="@container/toolbar relative z-30 border-b border-line-soft bg-surface">
@@ -176,8 +193,8 @@ export function Toolbar({
               <MenuItem onClick={onNew}>New diagram</MenuItem>
               <MenuItem onClick={onOpenExample}>Open example</MenuItem>
               <MenuItem onClick={() => fileInput.current!.click()}>Import…</MenuItem>
+              {onBack && <MenuItem onClick={onBack}>Back to my diagram</MenuItem>}
               <MenuDivider />
-              <MenuHeading>Export</MenuHeading>
               {exports}
             </Menu>
           )}

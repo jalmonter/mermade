@@ -22,3 +22,26 @@ export function saveWorkspace(storage: KeyValue, workspace: Workspace): void {
   storage.setItem(keyFor(workspace.layout.diagramId), serializeWorkspace(workspace));
   storage.setItem(CURRENT, workspace.layout.diagramId);
 }
+
+/** The last diagram opened from a link, and the one that was open before it. */
+const LINKED = 'mermade:linked';
+const OWN = 'mermade:own';
+
+/** Makes a diagram from a link the current one, and remembers the reader's own. */
+export function keepLinked(storage: KeyValue, workspace: Workspace): void {
+  const current = storage.getItem(CURRENT);
+  if (current !== null && current !== storage.getItem(LINKED)) storage.setItem(OWN, current);
+  storage.setItem(LINKED, workspace.layout.diagramId);
+  saveWorkspace(storage, workspace);
+}
+
+/** The reader's own diagram, while one from a link is open. */
+export function ownDiagram(storage: KeyValue, openId: string): Workspace | undefined {
+  try {
+    const id = storage.getItem(LINKED) === openId ? storage.getItem(OWN) : null;
+    const json = id === null ? null : storage.getItem(keyFor(id));
+    return json === null ? undefined : deserializeWorkspace(json);
+  } catch {
+    return undefined;
+  }
+}

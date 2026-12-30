@@ -3,17 +3,18 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type C
 import { flushSync } from 'react-dom';
 import type { Arrangement } from '../core/arrange';
 import { importFile } from '../core/files';
+import { LONG_LINK, makeLink, WEB_EDITOR } from '../core/link';
 import { starterWorkspace } from '../core/starter';
 import type { Direction, SourceError } from '../core/parse';
 import type { WorkspaceState, WorkspaceStore } from '../core/store';
-import { newLayout, serializeLayout, serializeWorkspace } from '../core/workspace';
+import { newLayout, serializeLayout, serializeWorkspace, type Workspace } from '../core/workspace';
 import { Canvas, type Selection } from './Canvas';
 import { classicFile } from './classicPicture';
 import { ClassicView } from './ClassicView';
 import { Editor } from './Editor';
 import type { Editing } from './InlineText';
 import { Inspector } from './Inspector';
-import { captureDiagram, download } from './files';
+import { captureDiagram, copy, download } from './files';
 import { PanelEdge } from './PanelEdge';
 import { usePanel } from './usePanel';
 import { usePageMode } from './usePageMode';
@@ -28,6 +29,7 @@ const TABS: [Tab, string][] = [
   ['layout', 'Layout'],
   ['styles', 'Styles'],
 ];
+const NEWS_TIME = 5000;
 const NO_ERRORS: SourceError[] = [];
 const NOTHING: Selection = { nodes: new Set(), edges: new Set() };
 const isFrom = ({ from }: Arrangement, { source, layout }: WorkspaceState) =>
@@ -37,14 +39,24 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 interface AppProps {
   store: WorkspaceStore;
   loadProblem?: string;
+  /** Something good to know, shown for a moment. */
+  loadNews?: string;
+  /** The reader's own diagram, if the open one, with this ID, came from a link. */
+  findOwnDiagram?: (openId: string) => Workspace | undefined;
   /** Shown in place of the title when the diagram belongs to a repository, which then does the saving. */
   repositoryBar?: RepositoryBar;
 }
 
-export function App({ store, loadProblem, repositoryBar }: AppProps) {
+export function App({ store, loadProblem, loadNews, findOwnDiagram, repositoryBar }: AppProps) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const saveProblem = useAutosave(store, !repositoryBar);
   const [problem, setProblem] = useState(loadProblem);
+  const [news, setNews] = useState(loadNews);
+  useEffect(() => {
+    if (news === undefined) return;
+    const timer = setTimeout(() => setNews(undefined), NEWS_TIME);
+    return () => clearTimeout(timer);
+  }, [news]);
   const [selection, setSelection] = useState(NOTHING);
   const [editing, setEditing] = useState<Editing>();
   const [arrangement, setArrangement] = useState<Arrangement>();
@@ -143,20 +155,55 @@ export function App({ store, loadProblem, repositoryBar }: AppProps) {
     }
   };
 
+  const capture = (format: 'png' | 'svg') => {
+    // Take the selection outline off first, so it isn't part of the image.
+    flushSync(() => {
+      setSelection(NOTHING);
+      setArrangement(undefined);
+    });
+    return captureDiagram(format);
+  };
+
+  const onCopy = async (what: 'link' | 'image') => {
+    try {
+      let length = 0;
+      if (what === 'image') {
+        // Large diagrams take a moment.
+        setNews('Copying the image…');
+        await copy('image/png', view === 'classic' ? classicFile(state.source, 'png') : capture('png'));
+      } else {
+        const link = makeLink(repositoryBar ? WEB_EDITOR : location.href, workspace);
+        const asBlob = async () => new Blob([await link], { type: 'text/plain' });
+        await copy('text/plain', asBlob());
+        ({ length } = await link);
+      }
+      setProblem(undefined);
+      if (what === 'image') setNews('Image copied.');
+      else if (length <= LONG_LINK) setNews('Link copied. Anyone who has it can see this diagram.');
+      else setNews(`Link copied. It has ${length.toLocaleString()} characters, which some apps cut off.`);
+    } catch (error) {
+      setNews(undefined);
+      setProblem(`Couldn't copy the ${what}. ${messageOf(error)}`);
+    }
+  };
+
+  const { diagramId } = state.layout;
+  const canGoBack = useMemo(() => findOwnDiagram?.(diagramId) !== undefined, [findOwnDiagram, diagramId]);
+  const goBack = () => {
+    // Read it again, because it may have changed in another tab.
+    const own = findOwnDiagram?.(diagramId);
+    if (!own) return;
+    setSelection(NOTHING);
+    store.replaceContent(own);
+  };
+
   const onExport = async (format: ExportFormat) => {
     try {
       if (format === 'workspace') download('diagram.mermade.json', serializeWorkspace(workspace), 'application/json');
       else if (format === 'layout') download('diagram.layout.json', serializeLayout(state.layout), 'application/json');
       else if (format === 'mermaid') download('diagram.mmd', state.source);
       else if (view === 'classic') download(`diagram.${format}`, await classicFile(state.source, format));
-      else {
-        // Take the selection outline off first, so it isn't part of the image.
-        flushSync(() => {
-          setSelection(NOTHING);
-          setArrangement(undefined);
-        });
-        download(`diagram.${format}`, await captureDiagram(format));
-      }
+      else download(`diagram.${format}`, await capture(format));
       setProblem(undefined);
     } catch (error) {
       setProblem(`Couldn't export the diagram. ${messageOf(error)}`);
@@ -240,6 +287,8 @@ export function App({ store, loadProblem, repositoryBar }: AppProps) {
         onOpenExample={() => store.replaceContent(starterWorkspace())}
         onImport={onImport}
         onExport={onExport}
+        onCopy={onCopy}
+        onBack={canGoBack ? goBack : undefined}
       />
       <main
         className={`grid min-h-0 flex-1 ${
@@ -325,6 +374,13 @@ export function App({ store, loadProblem, repositoryBar }: AppProps) {
               <ClassicView state={state} />
             </ReactFlowProvider>
           )}
+          <p
+            role="status"
+            data-testid="news"
+            className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4"
+          >
+            {news && <span className="rounded-lg border border-line bg-raised px-3 py-2 text-xs text-ink shadow-lg">{news}</span>}
+          </p>
           {panel.isHidden && (
             <>
               {/* Over the diagram, so that selecting a card doesn't move it. */}

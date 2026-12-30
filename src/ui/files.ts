@@ -53,3 +53,7 @@ export async function captureDiagram(format: 'png' | 'svg'): Promise<Blob> {
   if (!blob) throw new Error("The browser couldn't create the image.");
   return blob;
 }
+
+/** Copies something that is still being made. Browsers only allow it right after a click, so it can't wait for that. */
+export const copy = (type: 'text/plain' | 'image/png', content: Promise<Blob>): Promise<void> =>
+  navigator.clipboard.write([new ClipboardItem({ [type]: content })]);
