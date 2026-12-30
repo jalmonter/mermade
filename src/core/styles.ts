@@ -3,7 +3,7 @@ import type { Shape } from './shapes';
 import { themeOf, type ThemeName } from './themes';
 
 /** The node type registry. Names double as Mermaid classes. */
-export const STYLES = ['neutral', 'orangeCard', 'cacheCard', 'kvBadge', 'slotContainer'] as const;
+export const STYLES = ['plainCard', 'mainCard', 'pillCard', 'accentCard', 'slotCard'] as const;
 export type StyleName = (typeof STYLES)[number];
 
 /** The editable look of a card. Colors are hex codes. */
@@ -36,14 +36,14 @@ export const MAX_RADIUS = 60;
 const COMMON = ['fill', 'border', 'borderStyle', 'borderWidth', 'radius', 'titleColor', 'textColor'] as const;
 /** The parts of the look that a kind of card actually shows. */
 export function lookFields(base: StyleName): readonly (keyof CardLook)[] {
-  if (base === 'cacheCard') return [...COMMON, 'pillFill', 'pillBorder', 'pillText'];
-  if (base === 'slotContainer') return [...COMMON, 'slotFill', 'slotBorder', 'slotHighlight'];
+  if (base === 'pillCard') return [...COMMON, 'pillFill', 'pillBorder', 'pillText'];
+  if (base === 'slotCard') return [...COMMON, 'slotFill', 'slotBorder', 'slotHighlight'];
   return COMMON;
 }
 
-/** The kind of card a style name draws. Unknown names draw a neutral card. */
+/** The kind of card a style name draws. Unknown names draw a plain card. */
 export function baseOf(name: string, styles?: CustomStyles): StyleName {
-  return isStyle(name) ? name : (styles?.get(name)?.base ?? 'neutral');
+  return isStyle(name) ? name : (styles?.get(name)?.base ?? 'plainCard');
 }
 
 /** Everything that decides how a diagram looks: a theme, and changes to it. A `Layout` is one of these. */
@@ -73,8 +73,8 @@ export function nodeAppearance(
   const style = registeredStyle(node, styles);
   if (style) return { base: baseOf(style, styles), look: resolveLook(style, styling), shape: 'rect' };
   const { fill, stroke, strokeWidth, isDashed, color } = node.look ?? {};
-  const own = styles?.get('neutral');
-  const plain = resolveLook('neutral', styling);
+  const own = styles?.get('plainCard');
+  const plain = resolveLook('plainCard', styling);
   const look: CardLook = {
     ...plain,
     borderStyle: isDashed === undefined ? (own?.borderStyle ?? 'solid') : isDashed ? 'dashed' : 'solid',
@@ -85,7 +85,7 @@ export function nodeAppearance(
     titleColor: color ?? plain.titleColor,
     textColor: color ?? plain.textColor,
   };
-  return { base: 'neutral', look, shape: node.shape };
+  return { base: 'plainCard', look, shape: node.shape };
 }
 
 /** Canvas-wide colors. */
@@ -179,7 +179,7 @@ export function isStyle(name: string): name is StyleName {
   return (STYLES as readonly string[]).includes(name);
 }
 
-/** The registered style a node uses, or undefined when it falls back to `neutral`. */
+/** The registered style a node uses, or undefined when it falls back to `plainCard`. */
 export function registeredStyle(node: Pick<GraphNode, 'classNames'>, styles?: CustomStyles): string | undefined {
   return node.classNames.findLast((name) => isStyle(name) || styles?.has(name));
 }

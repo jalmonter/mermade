@@ -6,10 +6,10 @@ import { openVsCode } from './vscodeWindow.mjs';
 
 const D = tempFolder('share'),
   dir = join(D, 'repo');
-const chat = 'flowchart LR\n  a["Billing"]:::orangeCard --> b["Shop"]';
+const chat = 'flowchart LR\n  a["Billing"]:::mainCard --> b["Shop"]';
 makeRepository(dir, {
   'README.md': `# Demo\n\n## Chat flow\n\n\`\`\`mermaid\n${chat}\n\`\`\`\n`,
-  'docs/other.md': '# Other\n\n```mermaid\nflowchart LR\n  x[X]:::orangeCard --> y[Y]\n```\n',
+  'docs/other.md': '# Other\n\n```mermaid\nflowchart LR\n  x[X]:::mainCard --> y[Y]\n```\n',
   '.mermade/styles.json': '{ "version": 3, "colors": { "light": { "canvas": "#102030" }, "dark": { "canvas": "#102030" } } }',
 });
 const rd = (f) => readFileSync(join(dir, f), 'utf8');
@@ -80,7 +80,7 @@ try {
   await save();
   await eventually(
     'shared style saved once',
-    async () => styles().styles?.orangeCard?.radius === 3 && mine().styles === undefined && (await saved()),
+    async () => styles().styles?.mainCard?.radius === 3 && mine().styles === undefined && (await saved()),
     messages,
   );
   await radius('5');
@@ -89,15 +89,12 @@ try {
   );
 
   // Somebody else changes the shared styles, and then the text.
-  writeFileSync(
-    join(dir, '.mermade/styles.json'),
-    JSON.stringify({ ...styles(), styles: { orangeCard: { radius: 4 } } }, null, 2),
-  );
+  writeFileSync(join(dir, '.mermade/styles.json'), JSON.stringify({ ...styles(), styles: { mainCard: { radius: 4 } } }, null, 2));
   await inspector().getByRole('button', { name: 'Update for all diagrams' }).click();
   await save();
   await eventually(
     'shared conflict refused',
-    async () => (await alert()).includes('styles.json was changed') && styles().styles.orangeCard.radius === 4,
+    async () => (await alert()).includes('styles.json was changed') && styles().styles.mainCard.radius === 4,
     messages,
   );
   await reload();

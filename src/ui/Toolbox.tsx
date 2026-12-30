@@ -17,9 +17,8 @@ interface Tool extends NewCard {
   name: string;
 }
 const card = (name: string, style: string, base: StyleName): Tool => {
-  const extra = base === 'cacheCard' ? '\n[Cache]' : base === 'slotContainer' ? '\n[One] [Two]' : '';
-  const kind = base === 'kvBadge' ? 'Badge' : 'Card';
-  return { name, prefix: kind.toLowerCase(), label: kind + extra, style };
+  const extra = base === 'pillCard' ? '\n[Cache]' : base === 'slotCard' ? '\n[One] [Two]' : '';
+  return { name, prefix: 'card', label: `Card${extra}`, style };
 };
 const SHAPES: Tool[] = (
   [
@@ -231,7 +230,7 @@ function CardParts({ base, look }: { base: StyleName; look: CardLook }) {
   const line = (y: number, width: number, color: string) => (
     <path d={`M${52 - width / 2} ${y}h${width}`} stroke={color} strokeWidth="7" strokeLinecap="round" />
   );
-  if (base === 'cacheCard') {
+  if (base === 'pillCard') {
     return (
       <>
         {line(20, 44, look.titleColor)}
@@ -239,7 +238,7 @@ function CardParts({ base, look }: { base: StyleName; look: CardLook }) {
       </>
     );
   }
-  if (base === 'slotContainer') {
+  if (base === 'slotCard') {
     return (
       <>
         {line(18, 44, look.titleColor)}
@@ -250,8 +249,8 @@ function CardParts({ base, look }: { base: StyleName; look: CardLook }) {
   }
   return (
     <>
-      {line(26, base === 'kvBadge' ? 34 : 48, look.titleColor)}
-      {line(43, base === 'kvBadge' ? 50 : 64, `color-mix(in srgb, ${look.textColor} 45%, transparent)`)}
+      {line(26, base === 'accentCard' ? 34 : 48, look.titleColor)}
+      {line(43, base === 'accentCard' ? 50 : 64, `color-mix(in srgb, ${look.textColor} 45%, transparent)`)}
     </>
   );
 }

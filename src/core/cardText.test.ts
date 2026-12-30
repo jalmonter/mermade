@@ -21,11 +21,11 @@ const solid = (label: string) => ({ label, state: 'solid', weight: 1 });
 describe('text in brackets', () => {
   it('is a pill or slots, depending on the card', () => {
     const text = (style: string) => card(open(`flowchart LR\n a["T<br/>S<br/>[One] [Two]"]${style}`));
-    expect(text(':::slotContainer')).toMatchObject({ title: 'T', subtitle: 'S', slots: [solid('One'), solid('Two')] });
-    for (const style of ['', ':::neutral', ':::kvBadge', ':::cacheCard']) {
+    expect(text(':::slotCard')).toMatchObject({ title: 'T', subtitle: 'S', slots: [solid('One'), solid('Two')] });
+    for (const style of ['', ':::plainCard', ':::accentCard', ':::pillCard']) {
       expect(text(style)).toMatchObject({ subtitle: 'S\n[One] [Two]', pill: '', slots: [] });
     }
-    expect(card(open('flowchart LR\n a["T<br/>[One]"]:::cacheCard'))).toMatchObject({
+    expect(card(open('flowchart LR\n a["T<br/>[One]"]:::pillCard'))).toMatchObject({
       subtitle: '',
       pill: 'One',
       icon: 'database',
@@ -33,11 +33,11 @@ describe('text in brackets', () => {
   });
 
   it.each(['T<br/>uses [One] inline', 'T<br/>[One]<br/>S', '[One]', 'T<br/>[One'])('is ordinary text in %j', (label) => {
-    expect(card(open(`flowchart LR\n a["${label}"]:::cacheCard`)).pill).toBe('');
+    expect(card(open(`flowchart LR\n a["${label}"]:::pillCard`)).pill).toBe('');
   });
 
   it('is edited on its own, apart from the title and subtitle', () => {
-    const store = open('flowchart LR\n a["T"]:::cacheCard');
+    const store = open('flowchart LR\n a["T"]:::pillCard');
     store.setCardText('a', { pill: 'a [b]\nc' });
     expect(source(store)).toContain('a["T<br/>[a (b) c]"]');
     store.setCardText('a', { subtitle: 'S' });
@@ -46,11 +46,11 @@ describe('text in brackets', () => {
     store.setCardText('a', { subtitle: '' });
     expect(store.setCardText('a', { title: '' })).toMatch(/needs a title/);
     store.setCardText('a', { pill: '' });
-    expect(source(store)).toBe('flowchart LR\n a["T"]:::cacheCard');
+    expect(source(store)).toBe('flowchart LR\n a["T"]:::pillCard');
   });
 
   it('keeps slot looks in the layout, without names', () => {
-    const store = open('flowchart LR\n a["T<br/>[One] [Two]"]:::slotContainer');
+    const store = open('flowchart LR\n a["T<br/>[One] [Two]"]:::slotCard');
     const before = source(store);
     const [one, two] = card(store).slots;
     store.setCardText('a', { slots: [one, { ...two, state: 'dashed' }] });
@@ -71,7 +71,7 @@ describe('text in brackets', () => {
 });
 
 describe('files from before version 3', () => {
-  const OLD = 'flowchart LR\n %% note\n a["T"]:::cacheCard --> b:::slotContainer\n c["C"]:::neutral';
+  const OLD = 'flowchart LR\n %% note\n a["T"]:::pillCard --> b:::slotCard\n c["C"]:::plainCard';
   const NODES = {
     a: { position: { x: 1, y: 2 }, props: { badge: 'Hot', icon: 'cloud' } },
     b: { props: { slots: [solid('One'), { label: 'Two', state: 'dashed', weight: 2 }] } },
@@ -81,7 +81,7 @@ describe('files from before version 3', () => {
   it('get their text moved into the labels', () => {
     const store = open(OLD, NODES);
     expect(source(store)).toBe(
-      'flowchart LR\n %% note\n a["T<br/>[Hot]"]:::cacheCard --> b["b<br/>[One] [Two]"]:::slotContainer\n c["C"]:::neutral',
+      'flowchart LR\n %% note\n a["T<br/>[Hot]"]:::pillCard --> b["b<br/>[One] [Two]"]:::slotCard\n c["C"]:::plainCard',
     );
     expect(store.getState().canUndo).toBe(false);
     expect(store.getState().layout.nodes.get('a')).toEqual({ position: { x: 1, y: 2 }, props: { icon: 'cloud' } });
@@ -106,22 +106,22 @@ describe('files from before version 3', () => {
   });
 
   it('never lose or repeat text that is already in brackets', () => {
-    const label = (text: string) => source(open(`flowchart LR\n a["${text}"]:::cacheCard`, { a: { props: { badge: 'Hot' } } }));
+    const label = (text: string) => source(open(`flowchart LR\n a["${text}"]:::pillCard`, { a: { props: { badge: 'Hot' } } }));
     expect(label('T<br/>[Hot]')).toContain('"T<br/>[Hot]"');
     expect(label('T<br/>[Other]')).toContain('"T<br/>[Other]<br/>[Hot]"');
   });
 
   it('still show text that was unused until the style changes, which can be cleared', () => {
     const store = open(OLD, NODES);
-    store.setNodeStyle('c', 'cacheCard');
+    store.setNodeStyle('c', 'pillCard');
     expect(card(store, 'c').pill).toBe('unused');
     store.setCardText('c', { pill: '' });
     expect(card(store, 'c').pill).toBe('');
   });
 
   it('wait until the source has no errors', () => {
-    const store = open('flowchart LR\n a["T"]:::cacheCard -->', { a: NODES.a });
-    store.setSource('flowchart LR\n a["T"]:::cacheCard');
+    const store = open('flowchart LR\n a["T"]:::pillCard -->', { a: NODES.a });
+    store.setSource('flowchart LR\n a["T"]:::pillCard');
     store.parseNow();
     expect(card(store).pill).toBe('Hot');
   });

@@ -146,14 +146,14 @@ if (which === 'drag') {
   const s0 = await source(),
     p0 = await pos();
   await p.click('[data-id=packing]');
-  await f('Style').selectOption('kvBadge');
+  await f('Style').selectOption('accentCard');
   await settle();
   ok(
     'style writes only the class',
-    (await source()) === s0.replace('into the boxes"]:::orangeCard', 'into the boxes"]:::kvBadge'),
+    (await source()) === s0.replace('into the boxes"]:::mainCard', 'into the boxes"]:::accentCard'),
     await source(),
   );
-  ok('card restyled', (await p.locator('[data-id=packing] [data-style=kvBadge]').count()) === 1);
+  ok('card restyled', (await p.locator('[data-id=packing] [data-style=accentCard]').count()) === 1);
   await f('Title').fill('Say "hi"');
   await f('Title').press('Enter');
   await settle();
@@ -177,7 +177,7 @@ if (which === 'drag') {
   ok(
     'slot name undone',
     (await source()) ===
-      s0.replace('into the boxes"]:::orangeCard', 'into the boxes"]:::kvBadge').replace('"Packing<br/>', '"Kept<br/>'),
+      s0.replace('into the boxes"]:::mainCard', 'into the boxes"]:::accentCard').replace('"Packing<br/>', '"Kept<br/>'),
   );
   ok(
     'and its look is kept',
@@ -307,15 +307,15 @@ if (which === 'drag') {
   await shot('build-empty');
   await tool('Main card').click();
   await settle();
-  ok('click adds a card', (await source()) === 'flowchart LR\n  card1["Card"]:::orangeCard\n', await source());
+  ok('click adds a card', (await source()) === 'flowchart LR\n  card1["Card"]:::mainCard\n', await source());
   const pane = await p.locator('.react-flow').boundingBox();
   const center = [pane.x + pane.width / 2, pane.y + pane.height / 2];
   ok('in the middle', near(await middle(node('card1')), center), [await middle(node('card1')), center]);
   await p.keyboard.type('Web shop');
   await p.keyboard.press('Enter');
   await settle();
-  ok('its title can be typed at once', (await source()).includes('card1["Web shop"]:::orangeCard'), await source());
-  await tool('Neutral card').click();
+  ok('its title can be typed at once', (await source()).includes('card1["Web shop"]:::mainCard'), await source());
+  await tool('Plain card').click();
   await settle();
   const [one, two] = [await node('card1').boundingBox(), await node('card2').boundingBox()];
   ok('the next one finds a free spot', two.y >= one.y + one.height || two.y + two.height <= one.y, [one, two]);
@@ -375,7 +375,7 @@ if (which === 'drag') {
   await pull(await dot('card1', 'bottom'), [center[0] - 100, center[1] + 250]);
   ok(
     'dragging to an empty spot adds a connected card',
-    (await source()) === `${s1}  card3["Card"]:::orangeCard\n  card1 --> card3\n`,
+    (await source()) === `${s1}  card3["Card"]:::mainCard\n  card1 --> card3\n`,
     await source(),
   );
   ok('there', near(await middle(node('card3')), [center[0] - 100, center[1] + 250]), await middle(node('card3')));
@@ -393,7 +393,7 @@ if (which === 'drag') {
   ok('and closes its settings', (await insp.count()) === 0);
   await undo();
   await settle();
-  ok('undo brings it back', (await source()).includes('card2["Card"]:::neutral') && (await node('card2').count()) === 1);
+  ok('undo brings it back', (await source()).includes('card2["Card"]:::plainCard') && (await node('card2').count()) === 1);
   await node('card2').click({ position: { x: 12, y: 12 } });
   await f('Title').click();
   await p.keyboard.press('Backspace');
@@ -423,18 +423,18 @@ if (which === 'drag') {
   await p.locator('.cm-content').click();
   await p.keyboard.press('Meta+ArrowDown');
   await p.keyboard.type('  a -->');
-  await tool('Badge').click();
+  await tool('Accent card').click();
   await settle();
   ok(
     'a syntax error is explained',
-    (await alert()).includes('syntax error') && !(await source()).includes('badge1'),
+    (await alert()).includes('syntax error') && !(await source()).includes(':::accentCard'),
     await alert(),
   );
   const region = p.getByRole('region', { name: 'Toolbox' });
   await region.getByRole('button', { name: 'Add', exact: true }).click();
   await p.reload();
   await region.waitFor();
-  ok('stays closed', (await region.count()) === 1 && (await tool('Badge').count()) === 0);
+  ok('stays closed', (await region.count()) === 1 && (await tool('Accent card').count()) === 0);
   await region.getByRole('button', { name: 'Add', exact: true }).click();
   await p.setViewportSize({ width: 600, height: 560 });
   await settle();
@@ -465,7 +465,7 @@ if (which === 'drag') {
     return [r.x + r.width / 2, r.y + r.height / 2];
   };
   await open(
-    'flowchart LR\n  a["Shop<br/>Web"]:::orangeCard -- pays --> b["Bank<br/>[Cache]"]:::cacheCard\n  c["Slots<br/>[One] [Two]"]:::slotContainer',
+    'flowchart LR\n  a["Shop<br/>Web"]:::mainCard -- pays --> b["Bank<br/>[Cache]"]:::pillCard\n  c["Slots<br/>[One] [Two]"]:::slotCard',
   );
 
   const size = await node('a').boundingBox();
@@ -478,7 +478,7 @@ if (which === 'drag') {
   await p.keyboard.type('Store');
   await p.keyboard.press('Shift+Enter');
   await type('Online');
-  ok('Enter saves it', (await source()).includes('a["Store<br/>Online"]:::orangeCard'), await source());
+  ok('Enter saves it', (await source()).includes('a["Store<br/>Online"]:::mainCard'), await source());
   ok('and closes the field', (await field().count()) === 0);
   await p.keyboard.press('Enter');
   await settle();
@@ -496,7 +496,7 @@ if (which === 'drag') {
   await p.locator('[data-edge-label]').dblclick();
   await settle();
   await type('orders');
-  ok('an arrow label too', (await source()).includes(':::orangeCard -- "orders" --> b'), await source());
+  ok('an arrow label too', (await source()).includes(':::mainCard -- "orders" --> b'), await source());
   await node('a').dblclick();
   await settle();
   await p.keyboard.type('Clicked away');
@@ -529,7 +529,7 @@ if (which === 'drag') {
   ok('a group title can be typed', (await source()).includes('subgraph g["Team"]'), await source());
 
   // Copies.
-  await open('flowchart LR\n  a["A"]:::orangeCard --> b["B"]');
+  await open('flowchart LR\n  a["A"]:::mainCard --> b["B"]');
   await node('a').click();
   await p.keyboard.press('Meta+a');
   await settle();
@@ -702,10 +702,10 @@ if (which === 'drag') {
   ok('the settings can move a card too', /subgraph group1[^]*\n    c\n  end/.test(await source()), await source());
   await undo();
 
-  const tool = p.getByRole('button', { name: 'Add Badge', exact: true });
+  const tool = p.getByRole('button', { name: 'Add Accent card', exact: true });
   const now = await box('group1');
   await pull(await middle(tool), [now.x + now.width / 2, now.y + now.height - 12]);
-  ok('a new card dropped on a group goes in it', /subgraph group1[^]*badge1[^]*end/.test(await source()), await source());
+  ok('a new card dropped on a group goes in it', /subgraph group1[^]*card1[^]*end/.test(await source()), await source());
   await undo();
 
   await title('Shop').click();
@@ -1337,7 +1337,7 @@ if (which === 'drag') {
     (await inspector.getByLabel('Style', { exact: true }).inputValue()) === '' &&
       (await inspector.textContent()).includes('come from the Mermaid code'),
   );
-  await inspector.getByLabel('Style', { exact: true }).selectOption('orangeCard');
+  await inspector.getByLabel('Style', { exact: true }).selectOption('mainCard');
   await p.waitForTimeout(300);
   ok(
     'a Mermade style replaces the shape',

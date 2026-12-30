@@ -70,18 +70,18 @@ function EdgeAnchors({
 }
 
 const PADDING: Record<StyleName, string> = {
-  neutral: 'px-4 py-3',
-  orangeCard: 'px-3.5 py-3',
-  cacheCard: 'px-2 py-2.5',
-  slotContainer: 'px-3 py-3',
-  kvBadge: 'px-4 py-1',
+  plainCard: 'px-4 py-3',
+  mainCard: 'px-3.5 py-3',
+  pillCard: 'px-2 py-2.5',
+  slotCard: 'px-3 py-3',
+  accentCard: 'px-4 py-1',
 };
 const BODIES: Record<StyleName, (data: CardData) => ReactNode> = {
-  neutral: Heading,
-  orangeCard: Heading,
-  cacheCard: CacheBody,
-  slotContainer: SlotBody,
-  kvBadge: BadgeBody,
+  plainCard: Heading,
+  mainCard: Heading,
+  pillCard: CacheBody,
+  slotCard: SlotBody,
+  accentCard: AccentBody,
 };
 
 function Card({ data, selected, isConnectable }: NodeProps<CardNode>) {
@@ -196,7 +196,7 @@ function CacheBody(data: CardData) {
   );
 }
 
-function BadgeBody(data: CardData) {
+function AccentBody(data: CardData) {
   const { title, subtitle, icon, look } = data;
   if (data.editing?.part === 'text') return <Heading {...data} />;
   return (

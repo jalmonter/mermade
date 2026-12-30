@@ -223,7 +223,7 @@ export class WorkspaceStore {
     if (isStyle(name) || layout.styles?.has(name)) return `There is already a style called "${name}".`;
     const node = this.state.graph?.nodes.find((n) => n.id === id);
     if (!node) return undefined;
-    const current = registeredStyle(node, layout.styles) ?? 'neutral';
+    const current = registeredStyle(node, layout.styles) ?? 'plainCard';
     const base = baseOf(current, layout.styles);
     const look = resolveLook(current, layout);
     // Copy every field, so later changes to the original style don't affect the new one.

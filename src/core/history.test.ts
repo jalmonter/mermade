@@ -38,7 +38,7 @@ describe('undo and redo', () => {
       store.moveNodes([['a', { x: 400, y: 0 }]], 'drag:1');
       store.moveNodes([['a', { x: 480, y: 16 }]], 'drag:1');
     });
-    step(() => store.setNodeStyle('a', 'cacheCard'));
+    step(() => store.setNodeStyle('a', 'pillCard'));
     step(() => store.setCardText('a', { pill: 'Hot' }));
     step(() => store.patchEdge('a->b#0', { targetHandle: 'top' }, 'handles'));
     step(() => store.setCardText('a', { title: 'Renamed' }));

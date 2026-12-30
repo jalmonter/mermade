@@ -41,17 +41,17 @@ describe('readRepoLayout', () => {
     const shared = {
       version: 1,
       colors: { canvas: '#ffffff', arrow: '#111111' },
-      styles: { teal: { base: 'cacheCard', fill: '#008080', radius: 4 }, neutral: { radius: 2 } },
+      styles: { teal: { base: 'pillCard', fill: '#008080', radius: 4 }, plainCard: { radius: 2 } },
     };
-    const own = file({ colors: { arrow: '#222222' }, styles: { teal: { base: 'cacheCard', radius: 9 } } });
+    const own = file({ colors: { arrow: '#222222' }, styles: { teal: { base: 'pillCard', radius: 9 } } });
     const layout = readRepoLayout('chat', own, JSON.stringify(shared));
     expect(layout.colors).toEqual({
       light: { canvas: '#ffffff', arrow: '#222222' },
       dark: { canvas: '#ffffff', arrow: '#222222' },
     });
     expect(Object.fromEntries(layout.styles!)).toEqual({
-      teal: { base: 'cacheCard', fill: '#008080', radius: 9 },
-      neutral: { radius: 2 },
+      teal: { base: 'pillCard', fill: '#008080', radius: 9 },
+      plainCard: { radius: 2 },
     });
   });
 
@@ -76,7 +76,7 @@ describe('layoutFile', () => {
   const STYLES = JSON.stringify({
     version: 1,
     colors: { dark: { canvas: '#ffffff' } },
-    styles: { teal: { base: 'cacheCard', fill: '#008080' }, neutral: { radius: 2 } },
+    styles: { teal: { base: 'pillCard', fill: '#008080' }, plainCard: { radius: 2 } },
   });
   const shared = readSharedStyles(STYLES);
   const reopen = (text: string) => readRepoLayout('x', text, STYLES);
@@ -90,13 +90,13 @@ describe('layoutFile', () => {
     const layout = readRepoLayout('x', undefined, STYLES);
     layout.colors = { dark: { arrow: '#ff0000' } };
     layout.styles = new Map([
-      ['teal', { base: 'cacheCard', fill: '#008080', radius: 3 }],
-      ['own', { base: 'kvBadge', fill: '#123456' }],
+      ['teal', { base: 'pillCard', fill: '#008080', radius: 3 }],
+      ['own', { base: 'accentCard', fill: '#123456' }],
     ]);
     const text = layoutFile(layout, shared);
     expect(JSON.parse(text)).toMatchObject({
       colors: { dark: { canvas: 'page', arrow: '#ff0000' } },
-      styles: { teal: { base: 'cacheCard', radius: 3 }, own: { base: 'kvBadge', fill: '#123456' }, neutral: { radius: 12 } },
+      styles: { teal: { base: 'pillCard', radius: 3 }, own: { base: 'accentCard', fill: '#123456' }, plainCard: { radius: 12 } },
     });
     expect(layoutFile(reopen(text), shared)).toBe(text);
   });
@@ -110,7 +110,7 @@ describe('layoutFile', () => {
 describe('sharing', () => {
   const open = (styles?: string, layout?: string) =>
     new WorkspaceStore(
-      { mermaid: 'flowchart LR\n a:::orangeCard --> b', layout: readRepoLayout('x', layout, styles) },
+      { mermaid: 'flowchart LR\n a:::mainCard --> b', layout: readRepoLayout('x', layout, styles) },
       readSharedStyles(styles),
     );
   const sharing = (store: WorkspaceStore, name: string) => styleSharing(name, store.getState().layout, store.getState().shared!);
@@ -120,32 +120,32 @@ describe('sharing', () => {
 
   it('shares a changed style, follows later changes, and undoes', () => {
     const store = open();
-    store.patchStyle('orangeCard', { radius: 3 }, 'radius');
-    expect(sharing(store, 'orangeCard')).toBe('none');
-    store.shareStyle('orangeCard');
-    expect(sharing(store, 'orangeCard')).toBe('same');
-    expect(elsewhere(store).styles?.get('orangeCard')).toEqual({ radius: 3 });
+    store.patchStyle('mainCard', { radius: 3 }, 'radius');
+    expect(sharing(store, 'mainCard')).toBe('none');
+    store.shareStyle('mainCard');
+    expect(sharing(store, 'mainCard')).toBe('same');
+    expect(elsewhere(store).styles?.get('mainCard')).toEqual({ radius: 3 });
     expect(ownFile(store).styles).toBeUndefined();
 
-    store.patchStyle('orangeCard', { radius: 5 }, 'again');
-    expect(sharing(store, 'orangeCard')).toBe('different');
-    expect(elsewhere(store).styles?.get('orangeCard')).toEqual({ radius: 3 });
-    expect(ownFile(store).styles).toEqual({ orangeCard: { radius: 5 } });
-    store.matchSharedStyle('orangeCard');
-    expect(sharing(store, 'orangeCard')).toBe('same');
+    store.patchStyle('mainCard', { radius: 5 }, 'again');
+    expect(sharing(store, 'mainCard')).toBe('different');
+    expect(elsewhere(store).styles?.get('mainCard')).toEqual({ radius: 3 });
+    expect(ownFile(store).styles).toEqual({ mainCard: { radius: 5 } });
+    store.matchSharedStyle('mainCard');
+    expect(sharing(store, 'mainCard')).toBe('same');
     for (let i = 0; i < 3; i++) store.undo();
-    expect(sharing(store, 'orangeCard')).toBe('none');
+    expect(sharing(store, 'mainCard')).toBe('none');
   });
 
   it('keeps the look here when it is no longer shared', () => {
-    const store = open(stylesFile({ styles: new Map([['teal', { base: 'cacheCard', fill: '#008080' }]]) }));
+    const store = open(stylesFile({ styles: new Map([['teal', { base: 'pillCard', fill: '#008080' }]]) }));
     store.unshareStyle('teal');
     expect(elsewhere(store).styles?.has('teal')).toBe(false);
-    expect(ownFile(store).styles.teal).toMatchObject({ base: 'cacheCard', fill: '#008080' });
+    expect(ownFile(store).styles.teal).toMatchObject({ base: 'pillCard', fill: '#008080' });
   });
 
   it('deletes a shared custom style for good', () => {
-    const store = open(stylesFile({ styles: new Map([['teal', { base: 'cacheCard' }]]) }));
+    const store = open(stylesFile({ styles: new Map([['teal', { base: 'pillCard' }]]) }));
     store.removeStyle('teal');
     const { layout, shared } = store.getState();
     expect(readRepoLayout('x', layoutFile(layout, shared!), stylesFile(shared!)).styles?.has('teal')).toBe(false);

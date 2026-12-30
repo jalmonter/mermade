@@ -29,7 +29,7 @@ export function ThemePicker({ theme, mode, onChange }: Props) {
               className="mb-1 flex h-9 items-center justify-center rounded-sm"
               style={{ background: canvasColor(canvas) }}
             >
-              {(['orangeCard', 'kvBadge'] as const).map((style, i) => {
+              {(['mainCard', 'accentCard'] as const).map((style, i) => {
                 const { fill, border, radius } = looks[style];
                 return (
                   <span key={style} className="flex items-center">

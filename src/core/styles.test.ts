@@ -13,28 +13,28 @@ const source = (store: WorkspaceStore) => store.getState().source;
 describe('card styles', () => {
   it('changes a built-in style, and stores only the difference', () => {
     const store = open();
-    store.patchStyle('orangeCard', { border: '#00ff00' }, 'border');
-    store.patchStyle('orangeCard', { radius: 12 }, 'radius');
-    expect(styles(store)).toEqual(new Map([['orangeCard', { border: '#00ff00' }]]));
-    expect(resolveLook('orangeCard', store.getState().layout)).toMatchObject({ border: '#00ff00', fill: '#fff8f0' });
-    store.patchStyle('orangeCard', { border: '#ed7a2f' }, 'border-again');
+    store.patchStyle('mainCard', { border: '#00ff00' }, 'border');
+    store.patchStyle('mainCard', { radius: 12 }, 'radius');
+    expect(styles(store)).toEqual(new Map([['mainCard', { border: '#00ff00' }]]));
+    expect(resolveLook('mainCard', store.getState().layout)).toMatchObject({ border: '#00ff00', fill: '#fff8f0' });
+    store.patchStyle('mainCard', { border: '#ed7a2f' }, 'border-again');
     expect(styles(store)!.size).toBe(0);
   });
 
   it('creates a style from a card, as one undo step', () => {
     const store = open();
     const before = source(store);
-    store.patchStyle('cacheCard', { fill: '#112233' }, 'fill');
+    store.patchStyle('pillCard', { fill: '#112233' }, 'fill');
     expect(store.createStyle('payment', 'gpu-card')).toBeUndefined();
     expect(source(store)).toBe(
       before.replace(
-        'payment["Payment service<br/>[Payment cache]"]:::cacheCard',
+        'payment["Payment service<br/>[Payment cache]"]:::pillCard',
         'payment["Payment service<br/>[Payment cache]"]:::gpu-card',
       ),
     );
-    expect(baseOf('gpu-card', styles(store))).toBe('cacheCard');
+    expect(baseOf('gpu-card', styles(store))).toBe('pillCard');
     // The copy is independent of the style it came from.
-    store.patchStyle('cacheCard', { fill: '#445566' }, 'fill2');
+    store.patchStyle('pillCard', { fill: '#445566' }, 'fill2');
     expect(resolveLook('gpu-card', store.getState().layout).fill).toBe('#112233');
     store.undo();
     store.undo();
@@ -47,14 +47,14 @@ describe('card styles', () => {
     store.createStyle('payment', 'mine');
     expect(store.setNodeStyle('invoice', 'mine')).toBeUndefined();
     expect(source(store)).toContain('invoice["Invoice maker<br/>[Invoice cache]"]:::mine');
-    expect(store.setNodeStyle('payment', 'neutral')).toBeUndefined();
+    expect(store.setNodeStyle('payment', 'plainCard')).toBeUndefined();
     store.removeStyle('mine');
-    expect(baseOf('mine', styles(store))).toBe('neutral');
-    expect(store.setNodeStyle('invoice', 'cacheCard')).toBeUndefined();
-    expect(source(store)).toContain('invoice["Invoice maker<br/>[Invoice cache]"]:::cacheCard');
+    expect(baseOf('mine', styles(store))).toBe('plainCard');
+    expect(store.setNodeStyle('invoice', 'pillCard')).toBeUndefined();
+    expect(source(store)).toContain('invoice["Invoice maker<br/>[Invoice cache]"]:::pillCard');
   });
 
-  it.each(['end', 'Class', '1st', 'a b', 'a-', '', 'x:y', 'neutral'])('refuses the name %j', (name) => {
+  it.each(['end', 'Class', '1st', 'a b', 'a-', '', 'x:y', 'plainCard'])('refuses the name %j', (name) => {
     const store = open();
     expect(store.createStyle('payment', name)).toEqual(expect.any(String));
     expect(source(store)).toBe(sampleWorkspace().mermaid);
@@ -81,14 +81,14 @@ describe('styles as code', () => {
   it('lists every built-in style, and saves nothing until something changes', () => {
     const { layout } = open().getState();
     const code = stylesToCode(layout);
-    expect(Object.keys(JSON.parse(code).styles)).toEqual(['neutral', 'orangeCard', 'cacheCard', 'kvBadge', 'slotContainer']);
+    expect(Object.keys(JSON.parse(code).styles)).toEqual(['plainCard', 'mainCard', 'pillCard', 'accentCard', 'slotCard']);
     expect(codeToStyles(code, layout)).toMatchObject({ colors: {}, styles: new Map() });
   });
 
   it('round-trips changes and custom styles', () => {
     const store = open();
     store.createStyle('payment', 'mine');
-    store.patchStyle('kvBadge', { radius: 4 }, 'radius');
+    store.patchStyle('accentCard', { radius: 4 }, 'radius');
     store.patchColors('light', { arrow: '#ff0000' }, 'arrow');
     const { layout } = store.getState();
     expect(codeToStyles(stylesToCode(layout), layout)).toEqual(layout);
@@ -100,7 +100,7 @@ describe('styles as code', () => {
     ['"fill"', '"fil"', /can't have "fil"/],
     ['"arrow"', '"arow"', /can't have "arow"/],
     ['"dark"', '"night"', /can't have "night"/],
-    ['"kvBadge"', '"other"', /needs a base/],
+    ['"accentCard"', '"other"', /needs a base/],
     ['"radius": 12', '"radius": 900', /between 0 and 60/],
     ['"solid"', '"wavy"', /borderStyle must be/],
     ['"colors"', '"colours"', /can't have "colours"/],

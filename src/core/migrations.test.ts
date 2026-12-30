@@ -9,11 +9,11 @@ const LAYOUT_1 = `{
   "version": 1,
   "grid": 8,
   "colors": { "canvas": "#112233", "dark": { "arrow": "#445566" } },
-  "styles": { "teal": { "base": "cacheCard", "fill": "#008080" }, "neutral": { "radius": 2 } },
+  "styles": { "teal": { "base": "pillCard", "fill": "#008080" }, "plainCard": { "radius": 2 } },
   "nodes": { "a": { "position": { "x": 16, "y": 24 }, "size": { "width": 200 }, "props": { "badge": "Hi" } } },
   "edges": { "a->b#0": { "type": "smoothstep", "sourceHandle": "right", "labelOffset": { "x": 1, "y": 2 } } }
 }`;
-const STYLES_1 = '{ "version": 1, "colors": { "canvas": "#ffffff" }, "styles": { "kvBadge": { "radius": 4 } } }';
+const STYLES_1 = '{ "version": 1, "colors": { "canvas": "#ffffff" }, "styles": { "accentCard": { "radius": 4 } } }';
 const WORKSPACE_1 = `{ "version": 1, "mermaid": "flowchart LR\\n a --> b", "layout": ${LAYOUT_1.replace('{', '{ "diagramId": "x",')} }`;
 const COLORS = { light: { canvas: '#112233' }, dark: { canvas: '#112233', arrow: '#445566' } };
 

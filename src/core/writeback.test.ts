@@ -21,11 +21,11 @@ const style = (text: string, id: string, name: (typeof STYLES)[number]) => textO
 
 describe('node labels', () => {
   it('replaces only the label', () => {
-    const text = '%% keep me\nflowchart LR\n   a["Old"]:::orangeCard   -->  b\n  %% and me\n classDef x fill:#f00';
+    const text = '%% keep me\nflowchart LR\n   a["Old"]:::mainCard   -->  b\n  %% and me\n classDef x fill:#f00';
     expect(label(text, 'a', 'New', 'line 2\nline 3')).toBe(text.replace('Old', 'New<br/>line 2<br/>line 3'));
   });
   it('adds a label to a bare node', () => {
-    expect(label('flowchart LR\n a:::orangeCard --> b', 'a', 'Hi')).toBe('flowchart LR\n a["Hi"]:::orangeCard --> b');
+    expect(label('flowchart LR\n a:::mainCard --> b', 'a', 'Hi')).toBe('flowchart LR\n a["Hi"]:::mainCard --> b');
   });
   it('quotes unquoted labels and keeps shapes', () => {
     expect(label('flowchart LR\n a(Old)', 'a', 'New (1)')).toBe('flowchart LR\n a("New (1)")');
@@ -97,17 +97,17 @@ describe('edge labels', () => {
 
 describe('node styles', () => {
   it('replaces the class, or adds one', () => {
-    expect(style('flowchart LR\n a["x:::neutral"]:::neutral --> b', 'a', 'kvBadge')).toBe(
-      'flowchart LR\n a["x:::neutral"]:::kvBadge --> b',
+    expect(style('flowchart LR\n a["x:::plainCard"]:::plainCard --> b', 'a', 'accentCard')).toBe(
+      'flowchart LR\n a["x:::plainCard"]:::accentCard --> b',
     );
-    expect(style('flowchart LR\n a["x"] --> b', 'a', 'kvBadge')).toBe('flowchart LR\n a["x"]:::kvBadge --> b');
-    expect(style('flowchart LR\n a --> b', 'b', 'orangeCard')).toBe('flowchart LR\n a --> b:::orangeCard');
+    expect(style('flowchart LR\n a["x"] --> b', 'a', 'accentCard')).toBe('flowchart LR\n a["x"]:::accentCard --> b');
+    expect(style('flowchart LR\n a --> b', 'b', 'mainCard')).toBe('flowchart LR\n a --> b:::mainCard');
   });
   it('is locked when set by a class statement', () => {
-    const text = 'flowchart LR\n a --> b\n class a orangeCard';
+    const text = 'flowchart LR\n a --> b\n class a mainCard';
     expect(isStyleLocked(parse(text), 'a')).toBe(true);
     expect(isStyleLocked(parse(text), 'b')).toBe(false);
-    expect(editNodeStyle(text, parse(text), 'a', 'neutral').ok).toBe(false);
+    expect(editNodeStyle(text, parse(text), 'a', 'plainCard').ok).toBe(false);
   });
 });
 

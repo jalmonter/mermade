@@ -89,30 +89,30 @@ describe('colors', () => {
 });
 
 describe('nodeAppearance', () => {
-  const source = 'flowchart LR\n a{x}:::orangeCard\n b{y}:::hot\n c\n classDef hot fill:#f00\n style a fill:#0f0';
+  const source = 'flowchart LR\n a{x}:::mainCard\n b{y}:::hot\n c\n classDef hot fill:#f00\n style a fill:#0f0';
 
   it('lets an explicit style win over the shape and colors', () => {
     expect(nodeAppearance(node(graphOf(source), 'a'))).toMatchObject({
-      base: 'orangeCard',
+      base: 'mainCard',
       shape: 'rect',
       look: { fill: '#fff8f0' },
     });
     expect(nodeAppearance(node(graphOf(source), 'b'))).toMatchObject({
-      base: 'neutral',
+      base: 'plainCard',
       shape: 'diamond',
       look: { fill: '#f00' },
     });
   });
 
-  it('uses changes to the neutral style for plain cards', () => {
-    const styles = new Map([['neutral', { fill: '#abcdef', radius: 1 }]]);
+  it('uses changes to the plain style for plain cards', () => {
+    const styles = new Map([['plainCard', { fill: '#abcdef', radius: 1 }]]);
     expect(nodeAppearance(node(graphOf(source), 'c'), { styles }).look).toMatchObject({ fill: '#abcdef', radius: 1 });
   });
 
   it('can add a style to a colored node, and take it off again', () => {
     const plain = 'flowchart LR\n a{x} --> b\n classDef default fill:#eee';
-    const added = editNodeStyle(plain, graphOf(plain), 'a', 'kvBadge');
-    expect(added).toEqual({ ok: true, text: plain.replace('a{x}', 'a{x}:::kvBadge') });
+    const added = editNodeStyle(plain, graphOf(plain), 'a', 'accentCard');
+    expect(added).toEqual({ ok: true, text: plain.replace('a{x}', 'a{x}:::accentCard') });
     if (!added.ok) return;
     expect(editNodeStyle(added.text, graphOf(added.text), 'a', undefined)).toEqual({ ok: true, text: plain });
   });

@@ -47,7 +47,7 @@ it.each(THEME_NAMES)('%s is readable', (name) => {
 
 const open = (styles?: string, layout?: string) =>
   new WorkspaceStore(
-    { mermaid: 'flowchart LR\n a:::orangeCard --> b', layout: readRepoLayout('x', layout, styles) },
+    { mermaid: 'flowchart LR\n a:::mainCard --> b', layout: readRepoLayout('x', layout, styles) },
     readSharedStyles(styles),
   );
 const files = (store: WorkspaceStore): [string, string] => {
@@ -55,13 +55,13 @@ const files = (store: WorkspaceStore): [string, string] => {
   return [layoutFile(layout, shared!), stylesFile(shared!)];
 };
 const canvas = (store: WorkspaceStore) => resolveColors('light', store.getState().layout).canvas;
-const fill = (store: WorkspaceStore) => resolveLook('orangeCard', store.getState().layout).fill;
+const fill = (store: WorkspaceStore) => resolveLook('mainCard', store.getState().layout).fill;
 
 describe('choosing a theme', () => {
   it('replaces changes to the old one, keeps custom styles, and undoes in one step', () => {
     const store = open();
     store.createStyle('a', 'mine');
-    store.patchStyle('orangeCard', { fill: '#123456' }, 'fill');
+    store.patchStyle('mainCard', { fill: '#123456' }, 'fill');
     store.patchColors('light', { canvas: '#abcdef' }, 'canvas');
     store.setTheme('ocean');
     expect([canvas(store), fill(store)]).toEqual([PAGE, '#eaf6fd']);
@@ -85,8 +85,8 @@ describe('sharing a theme', () => {
     theme: 'forest',
     colors: { light: { canvas: '#eeeeee' } },
     styles: new Map([
-      ['orangeCard', { fill: '#dddddd' }],
-      ['teal', { base: 'cacheCard' as const, fill: '#008080' }],
+      ['mainCard', { fill: '#dddddd' }],
+      ['teal', { base: 'pillCard' as const, fill: '#008080' }],
     ]),
   });
 
@@ -101,9 +101,9 @@ describe('sharing a theme', () => {
     const store = open(shared);
     store.setTheme(theme);
     const { looks, colors } = THEMES[theme];
-    const expected = [colors.light.canvas, looks.orangeCard.fill];
+    const expected = [colors.light.canvas, looks.mainCard.fill];
     expect([canvas(store), fill(store)]).toEqual(expected);
-    expect(styleSharing('orangeCard', store.getState().layout, store.getState().shared!)).toBeUndefined();
+    expect(styleSharing('mainCard', store.getState().layout, store.getState().shared!)).toBeUndefined();
     expect(styleSharing('teal', store.getState().layout, store.getState().shared!)).toBe('same');
     const [layout, styles] = files(store);
     expect(JSON.parse(layout)).toEqual({ version: VERSION, theme, nodes: {}, edges: {} });
@@ -119,10 +119,10 @@ describe('sharing a theme', () => {
   it('updates the other diagrams, and stops without changing this one', () => {
     const store = open(shared);
     store.setTheme('ocean');
-    store.patchStyle('orangeCard', { radius: 3 }, 'radius');
+    store.patchStyle('mainCard', { radius: 3 }, 'radius');
     store.shareColors();
     const [layout, styles] = files(store);
-    expect(JSON.parse(layout)).toMatchObject({ styles: { orangeCard: { radius: 3 } } });
+    expect(JSON.parse(layout)).toMatchObject({ styles: { mainCard: { radius: 3 } } });
     expect(JSON.parse(layout).theme).toBeUndefined();
     expect(canvas(open(styles))).toBe(PAGE);
     expect(fill(open(styles))).toBe('#eaf6fd');

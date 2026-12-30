@@ -18,7 +18,7 @@ describe('parseFlowchart', () => {
       id: 'checkout',
       title: 'Checkout',
       subtitle: 'Adds the taxes and\na delivery date',
-      classNames: ['orangeCard'],
+      classNames: ['mainCard'],
     });
     expect(graph.edges.find((e) => e.id === 'payment->parcel#0')?.label).toBe('Number of gift boxes');
   });

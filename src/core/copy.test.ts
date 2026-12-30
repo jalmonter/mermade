@@ -44,10 +44,10 @@ describe('copying', () => {
 });
 
 describe('pasting', () => {
-  const text = 'flowchart LR\n  card1["One"]:::orangeCard --> shop["Shop"]\n';
+  const text = 'flowchart LR\n  card1["One"]:::mainCard --> shop["Shop"]\n';
   it('gives copies their own names', () => {
     expect(paste(text, copy(text, ['card1', 'shop']))).toBe(
-      `${text}  card2["One"]:::orangeCard\n  shop2["Shop"]\n  card2 --> shop2\n`,
+      `${text}  card2["One"]:::mainCard\n  shop2["Shop"]\n  card2 --> shop2\n`,
     );
   });
 

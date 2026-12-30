@@ -291,7 +291,7 @@ describe('copies', () => {
   });
 
   it('keep custom styles in another diagram', () => {
-    const from = open('flowchart LR\n  a[A]:::neutral');
+    const from = open('flowchart LR\n  a[A]:::plainCard');
     from.createStyle('a', 'mine');
     const to = open('flowchart LR\n  x');
     to.paste(from.copy(new Set(['a']))!);

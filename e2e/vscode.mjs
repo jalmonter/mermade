@@ -43,7 +43,7 @@ try {
       .first()
       .evaluate((n) => getComputedStyle(n).color, undefined, { timeout: 10000 })
       .catch(() => undefined);
-  const [keyword, style] = [await colorOf(/^flowchart$/), await colorOf(/^orangeCard$/)];
+  const [keyword, style] = [await colorOf(/^flowchart$/), await colorOf(/^mainCard$/)];
   ok('flowcharts are highlighted in Markdown', keyword && style && keyword !== style, [keyword, style]);
   await p.screenshot({ path: `${out}/vsc-markdown.png` });
   const md0 = rd('README.md');
@@ -124,7 +124,7 @@ try {
   const wasOpen = (await toggle.getAttribute('aria-expanded')) === 'true';
   if (!wasOpen) await toggle.click();
   const pane = await still(f.locator('.react-flow'));
-  const from = await still(f.getByRole('button', { name: 'Add Neutral card', exact: true }));
+  const from = await still(f.getByRole('button', { name: 'Add Plain card', exact: true }));
   const to = [pane.x + pane.width * 0.7, pane.y + pane.height * 0.7];
   await p.mouse.move(from.x + 10, from.y + 10);
   await p.mouse.down();

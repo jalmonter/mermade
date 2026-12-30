@@ -31,7 +31,7 @@ without Mermade still sees a normal Mermaid diagram.
 - **Edit both ways:** change the diagram on the canvas or in its text, with one shared undo.
 - **Themes and styles:** pick one of seven themes, change colors and card styles, and use them for every diagram in the
   repository. Diagrams have separate colors for light and dark pages.
-- **Pills and slots:** choose **Card with cache pill** or **Card with slots**, and write their text in square brackets on the
+- **Pills and slots:** choose **Pill card** or **Slot card**, and write their text in square brackets on the
   last line of the label, such as `["Payment service<br/>[Payment cache]"]`.
 - **Icons:** give any card one of 34 built-in icons.
 - **Mermaid colors in Markdown:** flowcharts are highlighted in your Markdown files and in the editor.

@@ -13,30 +13,30 @@ export interface DiagramTheme {
 type Card = Pick<CardLook, 'fill' | 'border' | 'titleColor' | 'textColor'>;
 interface Palette {
   main: Card;
-  neutral: Card;
+  plain: Card;
   /** Also used for pills. */
-  badge: Card;
+  accent: Card;
   slots: Pick<CardLook, 'slotFill' | 'slotBorder' | 'slotHighlight'>;
   radius?: number;
 }
 
-function looks({ main, neutral, badge, slots, radius = 12 }: Palette): Record<StyleName, CardLook> {
+function looks({ main, plain, accent, slots, radius = 12 }: Palette): Record<StyleName, CardLook> {
   const base: CardLook = {
     ...main,
     ...slots,
     borderStyle: 'solid',
     borderWidth: 1.5,
     radius,
-    pillFill: badge.fill,
-    pillBorder: badge.border,
-    pillText: badge.titleColor,
+    pillFill: accent.fill,
+    pillBorder: accent.border,
+    pillText: accent.titleColor,
   };
   return {
-    neutral: { ...base, ...neutral, borderStyle: 'dashed', borderWidth: 1 },
-    orangeCard: base,
-    cacheCard: base,
-    kvBadge: { ...base, ...badge, radius: Math.min(radius, 10) },
-    slotContainer: base,
+    plainCard: { ...base, ...plain, borderStyle: 'dashed', borderWidth: 1 },
+    mainCard: base,
+    pillCard: base,
+    accentCard: { ...base, ...accent, radius: Math.min(radius, 10) },
+    slotCard: base,
   };
 }
 
@@ -59,8 +59,8 @@ export const THEMES = {
     colors: { light: colors('#6e7781', '#57606a'), dark: colors('#666c79', '#818894') },
     looks: looks({
       main: card('#fff8f0', '#ed7a2f', '#2b2d33', '#2b2d33'),
-      neutral: card('#f4f6fa', '#aab2c0', '#2b2d33', '#2b2d33'),
-      badge: card('#eef4ff', '#6b9be8', '#1f4a94', '#4a5262'),
+      plain: card('#f4f6fa', '#aab2c0', '#2b2d33', '#2b2d33'),
+      accent: card('#eef4ff', '#6b9be8', '#1f4a94', '#4a5262'),
       slots: slots('#ffffff', '#a4adbb', '#ffe0bd'),
     }),
   },
@@ -69,8 +69,8 @@ export const THEMES = {
     colors: { light: colors('#8c7b6b', '#6b5d50'), dark: colors('#666c7a', '#828996') },
     looks: looks({
       main: card('#fef8ec', '#ed7a2f', '#1c1c1f', '#1f1e20'),
-      neutral: card('#f7f8fc', '#abb0b9', '#1c1c1f', '#1f1e20'),
-      badge: card('#f1f5ff', '#6b9be8', '#1f4a94', '#414954'),
+      plain: card('#f7f8fc', '#abb0b9', '#1c1c1f', '#1f1e20'),
+      accent: card('#f1f5ff', '#6b9be8', '#1f4a94', '#414954'),
       slots: slots('#ffffff', '#a9afb8', '#ffe2c0'),
     }),
   },
@@ -79,8 +79,8 @@ export const THEMES = {
     colors: { light: colors('#5b7f95', '#47687c'), dark: colors('#4d7690', '#86a9bf') },
     looks: looks({
       main: card('#eaf6fd', '#1f87c0', '#0c4160', '#2d5066'),
-      neutral: card('#f2f6f9', '#9db3c2', '#24404f', '#3b5563'),
-      badge: card('#e3f8f4', '#2a9d8f', '#125c53', '#3a5f5a'),
+      plain: card('#f2f6f9', '#9db3c2', '#24404f', '#3b5563'),
+      accent: card('#e3f8f4', '#2a9d8f', '#125c53', '#3a5f5a'),
       slots: slots('#ffffff', '#9db3c2', '#b9e0f5'),
     }),
   },
@@ -89,8 +89,8 @@ export const THEMES = {
     colors: { light: colors('#6d8065', '#55664f'), dark: colors('#58745d', '#8fa893') },
     looks: looks({
       main: card('#f0f7ea', '#5a9440', '#274a1b', '#44583b'),
-      neutral: card('#f5f6f1', '#aab5a2', '#333c2e', '#4a5344'),
-      badge: card('#fdf5dc', '#c79a2b', '#6b4e0b', '#5f5435'),
+      plain: card('#f5f6f1', '#aab5a2', '#333c2e', '#4a5344'),
+      accent: card('#fdf5dc', '#c79a2b', '#6b4e0b', '#5f5435'),
       slots: slots('#ffffff', '#aab5a2', '#cfe6bd'),
     }),
   },
@@ -99,8 +99,8 @@ export const THEMES = {
     colors: { light: colors('#8073a0', '#665a85'), dark: colors('#73629c', '#a596c7') },
     looks: looks({
       main: card('#f5f0ff', '#8257d8', '#3f2380', '#55457a'),
-      neutral: card('#f6f5fa', '#b3accb', '#3a3450', '#524b69'),
-      badge: card('#ffeef6', '#d65a98', '#862556', '#6d4157'),
+      plain: card('#f6f5fa', '#b3accb', '#3a3450', '#524b69'),
+      accent: card('#ffeef6', '#d65a98', '#862556', '#6d4157'),
       slots: slots('#ffffff', '#b3accb', '#dccbfa'),
     }),
   },
@@ -109,8 +109,8 @@ export const THEMES = {
     colors: { light: colors('#404040', '#404040'), dark: colors('#8c8c8c', '#a6a6a6') },
     looks: looks({
       main: card('#ffffff', '#1a1a1a', '#111111', '#333333'),
-      neutral: card('#f5f5f5', '#8a8a8a', '#222222', '#444444'),
-      badge: card('#eeeeee', '#1a1a1a', '#111111', '#444444'),
+      plain: card('#f5f5f5', '#8a8a8a', '#222222', '#444444'),
+      accent: card('#eeeeee', '#1a1a1a', '#111111', '#444444'),
       slots: slots('#ffffff', '#8a8a8a', '#d0d0d0'),
       radius: 2,
     }),
@@ -120,8 +120,8 @@ export const THEMES = {
     colors: { light: colors('#64748b', '#475569'), dark: colors('#64748b', '#94a3b8') },
     looks: looks({
       main: card('#1e293b', '#38bdf8', '#f1f5f9', '#cbd5e1'),
-      neutral: card('#273449', '#64748b', '#e2e8f0', '#cbd5e1'),
-      badge: card('#172554', '#60a5fa', '#dbeafe', '#bfdbfe'),
+      plain: card('#273449', '#64748b', '#e2e8f0', '#cbd5e1'),
+      accent: card('#172554', '#60a5fa', '#dbeafe', '#bfdbfe'),
       slots: slots('#0f172a', '#475569', '#075985'),
     }),
   },

@@ -26,7 +26,7 @@ const PARTS_LINE = /^(?:\[[^[\]]*\]\s*)+$/;
 export function readCard(node: GraphNode, layout: Styling & Pick<Layout, 'nodes'>): CardContent {
   const { base } = nodeAppearance(node, layout);
   const props = layout.nodes.get(node.id)?.props;
-  const brackets = base === 'cacheCard' ? 'pill' : base === 'slotContainer' ? 'slots' : undefined;
+  const brackets = base === 'pillCard' ? 'pill' : base === 'slotCard' ? 'slots' : undefined;
   const { subtitle, parts } = splitParts(node.subtitle, brackets);
   const names = parts ?? oldParts(props, brackets) ?? [];
   const looks = readSlotLooks(props);
@@ -37,7 +37,7 @@ export function readCard(node: GraphNode, layout: Styling & Pick<Layout, 'nodes'
     brackets,
     pill,
     slots: brackets === 'slots' ? names.map((label, i) => ({ ...(looks[i] ?? { state: 'solid', weight: 1 }), label })) : [],
-    icon: readIcon(props, base === 'kvBadge' || pill ? 'database' : 'none'),
+    icon: readIcon(props, base === 'accentCard' || pill ? 'database' : 'none'),
   };
 }
 

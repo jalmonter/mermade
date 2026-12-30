@@ -27,13 +27,13 @@ describe('adding', () => {
 
   it('goes at the end, in the same style as the text around it', () => {
     const add = (text: string, from?: string) =>
-      textOf(addNode(text, parse(text), { id: 'n1', label: 'N', style: 'neutral' }, from));
-    expect(add('flowchart LR')).toBe('flowchart LR\n  n1["N"]:::neutral');
-    expect(add('flowchart LR\n\ta --> b\n\n', 'a')).toBe('flowchart LR\n\ta --> b\n\tn1["N"]:::neutral\n\ta --> n1\n\n');
+      textOf(addNode(text, parse(text), { id: 'n1', label: 'N', style: 'plainCard' }, from));
+    expect(add('flowchart LR')).toBe('flowchart LR\n  n1["N"]:::plainCard');
+    expect(add('flowchart LR\n\ta --> b\n\n', 'a')).toBe('flowchart LR\n\ta --> b\n\tn1["N"]:::plainCard\n\ta --> n1\n\n');
     expect(add('flowchart LR\n subgraph s\n    a\n end\n %% last')).toBe(
-      'flowchart LR\n subgraph s\n    a\n end\n %% last\n n1["N"]:::neutral',
+      'flowchart LR\n subgraph s\n    a\n end\n %% last\n n1["N"]:::plainCard',
     );
-    expect(add('flowchart LR\r\n  a\r\n')).toBe('flowchart LR\r\n  a\r\n  n1["N"]:::neutral\r\n');
+    expect(add('flowchart LR\r\n  a\r\n')).toBe('flowchart LR\r\n  a\r\n  n1["N"]:::plainCard\r\n');
   });
 
   it('keeps the look of what was there', () => {

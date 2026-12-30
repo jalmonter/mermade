@@ -17,11 +17,11 @@ import { ColorField, NumberField, SelectField, TextField } from './fields';
 import { SharingFields } from './SharingFields';
 
 export const STYLE_NAMES: Record<StyleName, string> = {
-  neutral: 'Neutral card',
-  orangeCard: 'Main card',
-  cacheCard: 'Card with cache pill',
-  kvBadge: 'Badge',
-  slotContainer: 'Card with slots',
+  plainCard: 'Plain card',
+  mainCard: 'Main card',
+  pillCard: 'Pill card',
+  accentCard: 'Accent card',
+  slotCard: 'Slot card',
 };
 const FIELD_NAMES: Record<keyof CardLook, string> = {
   fill: 'Background color',

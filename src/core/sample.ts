@@ -2,14 +2,14 @@ import { newLayout, type EdgeLayout, type NodeLayout, type Workspace } from './w
 
 /** A made-up diagram for the tests, with every kind of card. Unlike the starter, it never has to change. */
 export const SAMPLE = `flowchart LR
-  new_order["New order<br/>Cart + address"]:::neutral
-  checkout["Checkout<br/>Adds the taxes and<br/>a delivery date"]:::orangeCard
-  packing["Packing<br/>Puts the items<br/>into the boxes"]:::orangeCard
-  parcel["Parcel contents<br/>[Items] [Gift wrap] [Items]"]:::slotContainer
-  payment["Payment service<br/>[Payment cache]"]:::cacheCard
-  stock["Stock cache<br/>Skip known items"]:::kvBadge
-  invoice["Invoice maker<br/>[Invoice cache]"]:::cacheCard
-  delivery["Delivery van<br/>[Items] [Invoice] [Items]"]:::slotContainer
+  new_order["New order<br/>Cart + address"]:::plainCard
+  checkout["Checkout<br/>Adds the taxes and<br/>a delivery date"]:::mainCard
+  packing["Packing<br/>Puts the items<br/>into the boxes"]:::mainCard
+  parcel["Parcel contents<br/>[Items] [Gift wrap] [Items]"]:::slotCard
+  payment["Payment service<br/>[Payment cache]"]:::pillCard
+  stock["Stock cache<br/>Skip known items"]:::accentCard
+  invoice["Invoice maker<br/>[Invoice cache]"]:::pillCard
+  delivery["Delivery van<br/>[Items] [Invoice] [Items]"]:::slotCard
 
   new_order --> checkout
   checkout --> packing

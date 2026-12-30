@@ -2,14 +2,14 @@ import { newLayout, type EdgeLayout, type NodeLayout, type Workspace } from './w
 
 /** How Mermade works, shown on first launch. The README has the same diagram. */
 export const STARTER = `flowchart LR
-  author["You<br/>Write or draw"]:::neutral
-  editor["Mermade<br/>In VS Code or a browser"]:::orangeCard
+  author["You<br/>Write or draw"]:::plainCard
+  editor["Mermade<br/>In VS Code or a browser"]:::mainCard
   subgraph repo["Your repository"]
-    doc["README.md<br/>[Mermaid text]"]:::cacheCard
-    saved[".mermade/<br/>[Layout] [Styles]"]:::slotContainer
+    doc["README.md<br/>[Mermaid text]"]:::pillCard
+    saved[".mermade/<br/>[Layout] [Styles]"]:::slotCard
   end
-  plain["Without Mermade<br/>Plain Mermaid"]:::neutral
-  arranged["With Mermade<br/>Your layout and style"]:::orangeCard
+  plain["Without Mermade<br/>Plain Mermaid"]:::plainCard
+  arranged["With Mermade<br/>Your layout and style"]:::mainCard
 
   author --> editor
   editor -- "Text" --> doc
