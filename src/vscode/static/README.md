@@ -16,6 +16,10 @@ without Mermade still sees a normal Mermaid diagram.
 
 - **Build on the canvas:** add cards and shapes from the toolbox, drag from a card's side to connect it, and press Delete to
   remove things. Mermade writes the Mermaid for you.
+- **Type right on the canvas:** double-click a card, arrow or group title, or press Enter. Press Tab to add the next connected
+  card, so you can sketch a whole flow from the keyboard.
+- **Copy and rearrange:** copy, paste and duplicate cards with their arrows, drag the end of an arrow to another card, and
+  change a card's shape. Pasting into a text file gives plain Mermaid.
 - **Group cards:** select several with Cmd or Ctrl and click **Group**. Drag cards in and out of a group, and click its title
   to rename, ungroup or delete it.
 - **Preview the whole file:** VS Code's Markdown preview draws your flowcharts with their saved layouts. Drag cards to look

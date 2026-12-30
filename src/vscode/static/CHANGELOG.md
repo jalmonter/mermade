@@ -8,6 +8,8 @@ The first version.
 - Save layouts and shared styles in the repository's `.mermade` folder.
 - Seven themes that blend into light and dark pages.
 - Build diagrams on the canvas with a toolbox.
+- Type on cards, arrows and groups in place, and press Tab to add the next card.
+- Copy, paste and duplicate cards, move arrows to other cards, and change shapes.
 - Group cards, and drag them in and out of groups.
 - Draw flowcharts in VS Code's Markdown preview, with their saved layouts.
 - Highlight flowcharts in Markdown.

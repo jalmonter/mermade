@@ -6,7 +6,21 @@ import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { findVsCode, OUT, ROOT, tempFolder } from './support.mjs';
 
-const SCENARIOS = ['drag', 'edit', 'sub', 'inspect', 'files', 'code', 'look', 'classic', 'shapes', 'panel', 'build', 'groups'];
+const SCENARIOS = [
+  'drag',
+  'edit',
+  'sub',
+  'inspect',
+  'files',
+  'code',
+  'look',
+  'classic',
+  'shapes',
+  'panel',
+  'build',
+  'groups',
+  'canvas',
+];
 const PORT = '5199';
 /** In a folder, like on GitHub Pages. */
 const BASE = '/mermade/';

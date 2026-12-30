@@ -66,3 +66,21 @@ export function readLook(declarations: readonly string[]): MermaidLook | undefin
   }
   return Object.keys(look).length > 0 ? look : undefined;
 }
+
+/** How each shape is written around a label. */
+export const BRACKETS: Record<Shape, [string, string]> = {
+  rect: ['[', ']'],
+  round: ['(', ')'],
+  stadium: ['([', '])'],
+  subroutine: ['[[', ']]'],
+  cylinder: ['[(', ')]'],
+  circle: ['((', '))'],
+  doublecircle: ['(((', ')))'],
+  flag: ['>', ']'],
+  diamond: ['{', '}'],
+  hexagon: ['{{', '}}'],
+  'lean-right': ['[/', '/]'],
+  'lean-left': ['[\\', '\\]'],
+  trapezoid: ['[/', '\\]'],
+  'inv-trapezoid': ['[\\', '/]'],
+};

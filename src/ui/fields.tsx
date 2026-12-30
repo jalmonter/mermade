@@ -24,13 +24,11 @@ interface TextProps {
   multiline?: boolean;
   placeholder?: string;
   disabled?: boolean;
-  /** Starts with the text selected, ready to be typed over. */
-  isSelected?: boolean;
   onCommit: (value: string) => void;
 }
 
 /** Commits when the field loses focus or on Enter, so each edit is a single undo step. */
-export function TextField({ label, value, multiline, placeholder, disabled, isSelected, onCommit }: TextProps) {
+export function TextField({ label, value, multiline, placeholder, disabled, onCommit }: TextProps) {
   const [draft, setDraft] = useState(value);
   const pending = useRef<string>(undefined);
   const commitRef = useRef(onCommit);
@@ -59,11 +57,6 @@ export function TextField({ label, value, multiline, placeholder, disabled, isSe
     [],
   );
 
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (isSelected) input.current?.select();
-  }, [isSelected]);
-
   const props = {
     value: draft,
     placeholder,
@@ -87,11 +80,7 @@ export function TextField({ label, value, multiline, placeholder, disabled, isSe
   return (
     <Labeled label={label}>
       {(id) =>
-        multiline ? (
-          <textarea id={id} rows={2} {...props} />
-        ) : (
-          <input ref={input} id={id} type="text" {...props} className={ONE_LINE} />
-        )
+        multiline ? <textarea id={id} rows={2} {...props} /> : <input id={id} type="text" {...props} className={ONE_LINE} />
       }
     </Labeled>
   );

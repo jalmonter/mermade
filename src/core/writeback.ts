@@ -1,4 +1,5 @@
 import { parseFlowchart, type Graph, type SourceRange } from './parse';
+import { BRACKETS, type Shape } from './shapes';
 import { registeredStyle, type CustomStyles } from './styles';
 
 /**
@@ -45,6 +46,24 @@ export function editEdgeLabel(text: string, graph: Graph, id: string, label: str
   }
   return verify(next, graph, (expected) => {
     expected.edges.find((e) => e.id === id)!.label = lines.join('\n');
+  });
+}
+
+const CLOSING = /^\s*(?:\)\)\)|\)\)|\]\)|\)\]|\]\]|\}\}|[/\\]\]|[\])}])/;
+
+/** Writes the brackets around the label again. */
+export function editNodeShape(text: string, graph: Graph, id: string, shape: Shape): EditResult {
+  const node = graph.nodes.find((n) => n.id === id);
+  if (!node?.origin) return fail(`This shape can't be changed from the canvas. ${EDIT_IN_SOURCE}`);
+  const { label: range, labelAt } = node.origin;
+  const [open, close] = BRACKETS[shape];
+  const written = range && text.slice(range.start, range.end);
+  // Text without quotes could mean something else in other brackets.
+  const label = written?.startsWith('"') ? written : quote(toLines(`${node.title}\n${node.subtitle}`));
+  const closing = range ? (CLOSING.exec(text.slice(range.end))?.[0].length ?? 0) : 0;
+  const next = splice(text, { start: labelAt, end: range ? range.end + closing : labelAt }, open + label + close);
+  return verify(next, graph, (expected) => {
+    expected.nodes.find((n) => n.id === id)!.shape = shape;
   });
 }
 

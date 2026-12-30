@@ -10,6 +10,7 @@ import { Canvas, type Selection } from './Canvas';
 import { classicFile } from './classicPicture';
 import { ClassicView } from './ClassicView';
 import { Editor } from './Editor';
+import type { Editing } from './InlineText';
 import { Inspector } from './Inspector';
 import { captureDiagram, download } from './files';
 import { PanelEdge } from './PanelEdge';
@@ -42,8 +43,7 @@ export function App({ store, loadProblem, repositoryBar }: AppProps) {
   const saveProblem = useAutosave(store, !repositoryBar);
   const [problem, setProblem] = useState(loadProblem);
   const [selection, setSelection] = useState(NOTHING);
-  /** The card or group that was just added, whose title is ready to be typed. */
-  const [added, setAdded] = useState<string>();
+  const [editing, setEditing] = useState<Editing>();
   const [view, setView] = useState<ViewMode>('interactive');
   const pageMode = usePageMode();
   const [chosenMode, setMode] = useState<PageMode>();
@@ -95,7 +95,8 @@ export function App({ store, loadProblem, repositoryBar }: AppProps) {
   }, [store, undo]);
 
   const onAdded = useCallback((id: string, kind: 'card' | 'group') => {
-    setAdded(`${kind}:${id}`);
+    // Its title is ready to be typed.
+    setEditing({ kind, id, part: 'text' });
     setSelection(kind === 'group' ? { ...NOTHING, group: id } : { ...NOTHING, nodes: new Set([id]) });
   }, []);
 
@@ -163,7 +164,6 @@ export function App({ store, loadProblem, repositoryBar }: AppProps) {
       node={nodes[0]}
       edge={edges[0]}
       group={group}
-      isNew={`${kind}:${inspected.id}` === added}
       onGroup={(id) => setSelection({ ...NOTHING, group: id })}
       onNewGroup={(id) => onAdded(id, 'group')}
       onRemoved={() => setSelection(NOTHING)}
@@ -192,6 +192,7 @@ export function App({ store, loadProblem, repositoryBar }: AppProps) {
         onModeChange={setMode}
         onViewChange={(next) => {
           setSelection(NOTHING);
+          setEditing(undefined);
           setView(next);
         }}
         onNew={() => {
@@ -271,6 +272,8 @@ export function App({ store, loadProblem, repositoryBar }: AppProps) {
                 state={state}
                 selection={selection}
                 onSelect={setSelection}
+                editing={editing}
+                onEdit={setEditing}
                 onAdded={onAdded}
                 onProblem={setProblem}
               />

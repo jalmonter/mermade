@@ -441,6 +441,162 @@ if (which === 'drag') {
   const [box, canvas] = [await region.boundingBox(), await p.locator('.react-flow').boundingBox()];
   await shot('build-small');
   ok('the toolbox fits a small canvas', box.y + box.height < canvas.y + canvas.height - 100, [box, canvas]);
+} else if (which === 'canvas') {
+  const source = () => editorText(p),
+    settle = () => p.waitForTimeout(250).then(placed),
+    alert = async () => (await p.getByRole('alert').allTextContents()).join(''),
+    node = (id) => p.locator(`.react-flow__node[data-id="${id}"]`),
+    field = () => p.locator('.react-flow textarea'),
+    ids = () => p.$$eval('.react-flow__node.selected', (ns) => ns.map((n) => n.dataset.id).sort()),
+    insp = p.getByRole('complementary', { name: 'Inspector' }),
+    undo = () => p.getByRole('button', { name: 'Undo' }).click();
+  const open = async (text) => {
+    await src(text);
+    await p.getByRole('button', { name: 'Fit View' }).click();
+    await settle();
+  };
+  const type = async (text, key = 'Enter') => {
+    await p.keyboard.type(text);
+    await p.keyboard.press(key);
+    await settle();
+  };
+  const middle = async (l) => {
+    const r = await l.boundingBox();
+    return [r.x + r.width / 2, r.y + r.height / 2];
+  };
+  await open(
+    'flowchart LR\n  a["Shop<br/>Web"]:::orangeCard -- pays --> b["Bank<br/>[Cache]"]:::cacheCard\n  c["Slots<br/>[One] [Two]"]:::slotContainer',
+  );
+
+  const size = await node('a').boundingBox();
+  await node('a').dblclick();
+  await settle();
+  ok('a double-click opens the text in place', (await field().inputValue()) === 'Shop\nWeb');
+  const typing = await node('a').boundingBox();
+  ok('without moving the card', Math.abs(typing.x - size.x) < 2 && Math.abs(typing.width - size.width) < 24, [size, typing]);
+  await shot('canvas-typing');
+  await p.keyboard.type('Store');
+  await p.keyboard.press('Shift+Enter');
+  await type('Online');
+  ok('Enter saves it', (await source()).includes('a["Store<br/>Online"]:::orangeCard'), await source());
+  ok('and closes the field', (await field().count()) === 0);
+  await p.keyboard.press('Enter');
+  await settle();
+  ok('Enter opens it again', (await field().count()) === 1);
+  await type('Nope', 'Escape');
+  ok('Escape changes nothing', (await source()).includes('Store<br/>Online'), await source());
+  await node('b').locator('[data-part=pill]').dblclick();
+  await settle();
+  await type('Redis');
+  ok('a pill has its own field', (await source()).includes('b["Bank<br/>[Redis]"]'), await source());
+  await node('c').getByText('Two').dblclick();
+  await settle();
+  await type('Second');
+  ok('and so does a slot', (await source()).includes('c["Slots<br/>[One] [Second]"]'), await source());
+  await p.locator('[data-edge-label]').dblclick();
+  await settle();
+  await type('orders');
+  ok('an arrow label too', (await source()).includes(':::orangeCard -- "orders" --> b'), await source());
+  await node('a').dblclick();
+  await settle();
+  await p.keyboard.type('Clicked away');
+  await p.locator('.react-flow__pane').click({ position: { x: 300, y: 40 } });
+  await settle();
+  ok('clicking away saves', (await source()).includes('a["Clicked away"]'), await source());
+
+  // Building with the keyboard.
+  await open('flowchart LR\n  subgraph g["Group"]\n    a["A"]\n  end');
+  await node('a').click();
+  await p.keyboard.press('Tab');
+  await settle();
+  await type('Second', 'Tab');
+  await type('Third');
+  const built = await source();
+  ok('Tab adds connected cards', built.includes('a --> step1') && built.includes('step1 --> step2'), built);
+  ok('in the same group', built.indexOf('step2["Third"]') < built.indexOf('end'), built);
+  const [first, second, third] = [
+    await node('a').boundingBox(),
+    await node('step1').boundingBox(),
+    await node('step2').boundingBox(),
+  ];
+  ok('one after the other', first.x + first.width < second.x && second.x + second.width < third.x, [first, second, third]);
+  await shot('canvas-tab');
+  await p.getByRole('button', { name: 'Fit View' }).click();
+  await settle();
+  await p.locator('.react-flow__node-container').getByText('Group').dblclick();
+  await settle();
+  await type('Team');
+  ok('a group title can be typed', (await source()).includes('subgraph g["Team"]'), await source());
+
+  // Copies.
+  await open('flowchart LR\n  a["A"]:::orangeCard --> b["B"]');
+  await node('a').click();
+  await p.keyboard.press('Meta+a');
+  await settle();
+  ok('Cmd+A selects every card', (await ids()).join() === 'a,b', await ids());
+  await p.keyboard.press('Meta+d');
+  await settle();
+  ok('Cmd+D duplicates them with their arrow', (await source()).includes('a2 --> b2') && (await ids()).join() === 'a2,b2', [
+    await source(),
+    await ids(),
+  ]);
+  const [from, to] = [await node('a').boundingBox(), await node('a2').boundingBox()];
+  ok('beside the originals', to.x > from.x && to.y > from.y, [from, to]);
+  await shot('canvas-copies');
+  await undo();
+  await settle();
+  ok('as one step', !(await source()).includes('a2'), await source());
+  await node('b').click();
+  await p.keyboard.press('Meta+c');
+  await p.keyboard.press('Meta+v');
+  await settle();
+  ok('copy and paste', (await source()).includes('b2["B"]'), await source());
+  await p.keyboard.press('Meta+x');
+  await settle();
+  ok('cut takes it away', !(await source()).includes('b2'), await source());
+  await p.keyboard.press('Meta+v');
+  await settle();
+  ok('and paste brings it back', (await source()).includes('b2["B"]'), await source());
+  await p.locator('.cm-content').click();
+  await p.keyboard.press('Meta+ArrowDown');
+  await p.keyboard.press('Meta+v');
+  await settle();
+  ok('the text editor gets plain Mermaid', (await source()).trimEnd().endsWith('flowchart LR\n  b2["B"]'), await source());
+
+  // Shapes and arrows.
+  await open('flowchart LR\n  a["A"] -->|go| b["B"]\n  c["C"]');
+  await node('b').click();
+  await insp.getByLabel('Shape', { exact: true }).selectOption('diamond');
+  await settle();
+  ok(
+    'the shape can be changed',
+    (await source()).includes('b{"B"}') && (await node('b').locator('[data-shape=diamond]').count()) === 1,
+    await source(),
+  );
+  ok('no ends to drag before an arrow is selected', (await p.locator('.react-flow__edgeupdater').count()) === 0);
+  await p.mouse.click(...(await middle(p.locator('[data-edge-label]'))));
+  await settle();
+  await shot('canvas-arrow');
+  const pull = async (end, target) => {
+    await p.mouse.move(...(await middle(p.locator(`.react-flow__edgeupdater-${end}`))));
+    await p.mouse.down();
+    const [x, y] = await middle(node(target));
+    await p.mouse.move(x - 40, y - 40, { steps: 5 });
+    await p.mouse.move(x, y, { steps: 5 });
+    await p.mouse.up();
+    await settle();
+  };
+  await pull('target', 'c');
+  ok('an arrow moves to another card', (await source()).includes('a["A"] -->|go| c'), [await source(), await alert()]);
+  ok('and no other one is added', (await p.locator('.react-flow__edge').count()) === 1, await source());
+  ok('it stays selected', (await p.locator('.react-flow__edgeupdater').count()) === 2);
+  await pull('source', 'b');
+  ok('its start does too', (await source()).includes('b -->|go| c'), [await source(), await alert()]);
+  await undo();
+  await undo();
+  await settle();
+  ok('each is one step', (await source()).includes('a["A"] -->|go| b{"B"}'), await source());
+  ok('no messages', (await alert()) === '', await alert());
 } else if (which === 'groups') {
   const source = () => editorText(p),
     settle = () => p.waitForTimeout(250).then(placed),

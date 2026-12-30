@@ -123,3 +123,14 @@ body,
   --xy-controls-button-color-hover: var(--color-ink);
   --xy-controls-button-border-color: var(--color-line);
 }
+
+/* The ends of a selected arrow, which can be dragged to another card. */
+.react-flow__edgeupdater {
+  fill: color-mix(in srgb, #38bdf8 25%, transparent);
+  stroke: #38bdf8;
+  stroke-width: 1.5;
+  cursor: grab;
+}
+.react-flow__edgeupdater:hover {
+  fill: #38bdf8;
+}

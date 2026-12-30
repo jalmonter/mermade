@@ -7,7 +7,7 @@ import {
   type SourceRange,
   type Statement,
 } from './parse';
-import type { Shape } from './shapes';
+import { BRACKETS, type Shape } from './shapes';
 import type { EditResult } from './writeback';
 import { comparable, quote, toLines } from './writeback';
 
@@ -17,23 +17,6 @@ import { comparable, quote, toLines } from './writeback';
  */
 export const EDIT_IN_SOURCE = 'Edit it in the Mermaid source instead.';
 export const fail = (message: string): { ok: false; message: string } => ({ ok: false, message });
-
-const BRACKETS: Record<Shape, [string, string]> = {
-  rect: ['[', ']'],
-  round: ['(', ')'],
-  stadium: ['([', '])'],
-  subroutine: ['[[', ']]'],
-  cylinder: ['[(', ')]'],
-  circle: ['((', '))'],
-  doublecircle: ['(((', ')))'],
-  flag: ['>', ']'],
-  diamond: ['{', '}'],
-  hexagon: ['{{', '}}'],
-  'lean-right': ['[/', '/]'],
-  'lean-left': ['[\\', '\\]'],
-  trapezoid: ['[/', '\\]'],
-  'inv-trapezoid': ['[\\', '/]'],
-};
 
 export interface NewNode {
   id: string;
@@ -116,6 +99,62 @@ export function remove(text: string, graph: Graph, nodeIds: ReadonlySet<string>,
     if (result.ok) return { ...result, edgeIds: new Map(kept.map((e, i) => [e.id, outcome.graph.edges[i].id])) };
   }
   return fail(`That can't be deleted safely here. ${EDIT_IN_SOURCE}`);
+}
+
+/**
+ * Moves one end of an arrow to another node. A longer chain is split around it. An arrow in a subgraph goes
+ * after it if its new node isn't in there, because writing the name inside would put the node in it.
+ */
+export function reconnect(text: string, graph: Graph, id: string, end: 'source' | 'target', nodeId: string): RemoveResult {
+  const at = graph.edges.findIndex((e) => e.id === id);
+  const edge = graph.edges[at];
+  const start = edge?.origin?.link.start;
+  if (start === undefined) return fail(`This arrow can't be moved from the canvas. ${EDIT_IN_SOURCE}`);
+  if (graph.edges.some((e) => e !== edge && e.origin?.link.start === start)) {
+    return fail(`Several arrows are written as one here. ${EDIT_IN_SOURCE}`);
+  }
+  const statements = readStatements(text);
+  const chain = statements.find((s) => s.links.some((l) => l.start === start));
+  if (!chain) return fail(`This arrow can't be moved from the canvas. ${EDIT_IN_SOURCE}`);
+  const moved = { ...edge, [end]: nodeId };
+  const { range, groups, links } = chain;
+  const i = links.findIndex((l) => l.start === start);
+  const link = text.slice(links[i].start, links[i].end).trim();
+  const [before, after] = [text.slice(range.start, links[i].start).trim(), text.slice(links[i].end, range.end).trim()];
+  const isBare = (group: Statement['groups'][number]) => group.every((n) => n.isBare);
+  const hasMore = { before: i > 0 || !isBare(groups[i]), after: i < links.length - 1 || !isBare(groups[i + 1]) };
+
+  const outer = statements.find((s) => s.type === 'Subgraph' && s.parent === undefined && s.refs[0] === chain.within[0]);
+
+  for (const isInPlace of outer ? [true, false] : [true]) {
+    // A name that is left over is dropped if it isn't needed. If that goes wrong, it stays.
+    for (const isTidy of [true, false]) {
+      const [first, last] = [!isTidy || hasMore.before ? [before] : [], !isTidy || hasMore.after ? [after] : []];
+      const pieces = !isInPlace
+        ? [...first, ...last]
+        : end === 'target'
+          ? [`${before} ${link} ${nodeId}`, ...last]
+          : [...first, `${nodeId} ${link} ${after}`];
+      const edits: Edit[] = [{ range, text: pieces.join(`\n${indentAt(text, range.start)}`) }];
+      const order = graph.edges.map((_, index) => index);
+      if (outer && !isInPlace) {
+        const { start: from, end: to } = outer.range;
+        const line = `\n${indentAt(text, from)}${moved.source} ${link} ${moved.target}`;
+        edits.push({ range: { start: to, end: to }, text: line });
+        order.splice(at, 1);
+        const next = order.findIndex((old) => (graph.edges[old].origin?.link.start ?? 0) > to);
+        order.splice(next < 0 ? order.length : next, 0, at);
+        for (const s of statements) if (s.type === 'LinkStyle') edits.push(...renumbered(text, s, (old) => order.indexOf(old)));
+      }
+      const next = applyEdits(text, edits);
+      const outcome = parseFlowchart(next);
+      if (!outcome.ok) continue;
+      const result = check(next, outcome.graph, { ...graph, edges: order.map((old) => (old === at ? moved : graph.edges[old])) });
+      if (!result.ok) continue;
+      return { ...result, edgeIds: new Map(order.map((old, index) => [graph.edges[old].id, outcome.graph.edges[index].id])) };
+    }
+  }
+  return fail(`This arrow can't be moved safely here. ${EDIT_IN_SOURCE}`);
 }
 
 /** Also includes the subgraphs that would have nothing left. */

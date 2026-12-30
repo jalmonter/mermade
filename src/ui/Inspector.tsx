@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { readCard, type CardText } from '../core/cardText';
 import { nodesInGroup } from '../core/groups';
 import type { GraphEdge, GraphNode, GraphSubgraph } from '../core/parse';
+import type { Shape } from '../core/shapes';
 import type { WorkspaceState, WorkspaceStore } from '../core/store';
 import { registeredStyle, SLOT_STATES, STYLES, type Slot } from '../core/styles';
 import { HANDLES, type HandleSide } from '../core/workspace';
@@ -22,6 +23,22 @@ const HEADS = [
   ['both', 'At both ends'],
   ['none', 'None'],
 ] as const;
+const SHAPE_NAMES: [Shape, string][] = [
+  ['rect', 'Rectangle'],
+  ['round', 'Rounded'],
+  ['stadium', 'Start or end'],
+  ['diamond', 'Decision'],
+  ['cylinder', 'Database'],
+  ['lean-right', 'Input or output'],
+  ['lean-left', 'Input or output, mirrored'],
+  ['subroutine', 'Process'],
+  ['hexagon', 'Hexagon'],
+  ['circle', 'Circle'],
+  ['doublecircle', 'Double circle'],
+  ['flag', 'Flag'],
+  ['trapezoid', 'Trapezoid'],
+  ['inv-trapezoid', 'Trapezoid, upside down'],
+];
 const NO_GROUP = 'none';
 const NEW_GROUP = 'new';
 const BUTTON =
@@ -33,15 +50,13 @@ interface Props {
   node?: GraphNode;
   edge?: GraphEdge;
   group?: GraphSubgraph;
-  /** For something that was just added: its title is selected, ready to be typed over. */
-  isNew?: boolean;
   onRemoved: () => void;
   /** Selects a group. */
   onGroup: (id: string) => void;
   onNewGroup: (id: string) => void;
 }
 
-export function Inspector({ store, state, node, edge, group, isNew, onRemoved, onGroup, onNewGroup }: Props) {
+export function Inspector({ store, state, node, edge, group, onRemoved, onGroup, onNewGroup }: Props) {
   const [refusal, setRefusal] = useState<string>();
   const hasErrors = state.errors.length > 0;
   const done = (problem: string | undefined) => {
@@ -82,7 +97,6 @@ export function Inspector({ store, state, node, edge, group, isNew, onRemoved, o
         <TextField
           label="Title"
           value={group.title}
-          isSelected={isNew}
           disabled={hasErrors}
           onCommit={(title) => {
             const result = store.renameGroup(group.id, title);
@@ -91,7 +105,7 @@ export function Inspector({ store, state, node, edge, group, isNew, onRemoved, o
           }}
         />
       )}
-      {!group && node && <NodeFields {...{ isNew, store, state, node, hasErrors, setRefusal, onNewGroup }} />}
+      {!group && node && <NodeFields {...{ store, state, node, hasErrors, setRefusal, onNewGroup }} />}
       {!group && edge && <EdgeFields {...{ store, state, edge, hasErrors, setRefusal }} />}
     </aside>
   );
@@ -108,11 +122,10 @@ function NodeFields({
   store,
   state,
   node,
-  isNew,
   hasErrors,
   setRefusal,
   onNewGroup,
-}: FieldProps & { node: GraphNode; isNew?: boolean; onNewGroup: (id: string) => void }) {
+}: FieldProps & { node: GraphNode; onNewGroup: (id: string) => void }) {
   const saved = state.layout.nodes.get(node.id);
   const { styles } = state.layout;
   const { shared } = state;
@@ -153,16 +166,19 @@ function NodeFields({
           } else setRefusal(store.moveToGroup(ids, next === NO_GROUP ? undefined : next.slice('in:'.length)));
         }}
       />
+      {!style && (
+        <SelectField
+          label="Shape"
+          value={node.shape}
+          options={SHAPE_NAMES}
+          disabled={readOnly}
+          onChange={(shape) => setRefusal(store.setNodeShape(node.id, shape))}
+        />
+      )}
       {locked && (
         <p className="col-span-2 text-xs text-muted">This is set by a separate statement. Edit it in the Mermaid source.</p>
       )}
-      <TextField
-        label="Title"
-        value={card.title}
-        isSelected={isNew}
-        disabled={readOnly}
-        onCommit={(title) => setText({ title })}
-      />
+      <TextField label="Title" value={card.title} disabled={readOnly} onCommit={(title) => setText({ title })} />
       <TextField
         label="Subtitle"
         multiline
@@ -205,9 +221,12 @@ function NodeFields({
         />
       ) : (
         <p className="col-span-2 border-t border-line pt-3 text-xs text-muted">
-          The shape and colors come from the Mermaid code. Choose a style above to change the look here.
+          The colors come from the Mermaid code. Choose a style above to change them here.
         </p>
       )}
+      <p className="col-span-2 text-xs text-muted">
+        On the canvas, press Enter or double-click to type, and Tab to add a connected card.
+      </p>
     </>
   );
 }

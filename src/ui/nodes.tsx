@@ -5,6 +5,7 @@ import { type CardLook, type Slot, type StyleName } from '../core/styles';
 import type { MermaidLook, Shape } from '../core/shapes';
 import type { HandleSide, Size } from '../core/workspace';
 import { Icon } from './icons';
+import { InlineText, type Editing, type FinishEdit } from './InlineText';
 import { outline, SHAPE_LAYOUT, ShapeOutline, type DrawnShape } from './shapes';
 
 export type CardData = CardContent & {
@@ -16,6 +17,8 @@ export type CardData = CardContent & {
   box?: Size;
   size?: Partial<Size>;
   placed: boolean;
+  /** Set while text on the card is being changed. */
+  editing?: { part: Editing['part']; onFinish: FinishEdit };
 };
 export type CardNode = Node<CardData, 'card'>;
 export type ContainerNode = Node<
@@ -27,6 +30,8 @@ export type ContainerNode = Node<
     isTarget: boolean;
     /** Missing where groups can't be edited. */
     onPick?: () => void;
+    /** Set while the title is being changed. */
+    onFinish?: FinishEdit;
   },
   'container'
 >;
@@ -134,7 +139,21 @@ function ShapedCard({ data, shape, selected, isConnectable }: ShapedProps) {
   );
 }
 
-function Heading({ title, subtitle, look, pill, icon }: CardData) {
+/** The title and subtitle as one text, like in the Mermaid label. */
+function HeadingField({ title, subtitle, placed, editing }: CardData) {
+  const text = subtitle ? `${title}\n${subtitle}` : title;
+  return <InlineText label="Card text" multiline isShown={placed} value={text} onFinish={editing!.onFinish} />;
+}
+
+function Heading(data: CardData) {
+  const { title, subtitle, look, pill, icon } = data;
+  if (data.editing?.part === 'text') {
+    return (
+      <div className="text-[18px] leading-6 font-semibold" style={{ color: look.titleColor }}>
+        <HeadingField {...data} />
+      </div>
+    );
+  }
   return (
     <>
       <div className="text-[18px] leading-6 font-semibold break-words" style={{ color: look.titleColor }}>
@@ -159,18 +178,27 @@ function CacheBody(data: CardData) {
       <Heading {...data} />
       {data.pill && (
         <div
+          data-part="pill"
           className="mx-auto mt-2 flex w-fit max-w-full items-center gap-2 rounded-full border px-2.5 py-1"
           style={{ backgroundColor: data.look.pillFill, borderColor: data.look.pillBorder, color: data.look.pillText }}
         >
           <Icon name={data.icon} />
-          <span className="min-w-0 break-words">{data.pill}</span>
+          <span className="min-w-0 break-words">
+            {data.editing?.part === 'pill' ? (
+              <InlineText label="Pill text" value={data.pill} onFinish={data.editing.onFinish} />
+            ) : (
+              data.pill
+            )}
+          </span>
         </div>
       )}
     </>
   );
 }
 
-function BadgeBody({ title, subtitle, icon, look }: CardData) {
+function BadgeBody(data: CardData) {
+  const { title, subtitle, icon, look } = data;
+  if (data.editing?.part === 'text') return <Heading {...data} />;
   return (
     <>
       <div className="flex items-center justify-center gap-2.5 font-medium" style={{ color: look.titleColor }}>
@@ -199,10 +227,15 @@ function SlotBody(data: CardData) {
             <div
               key={i}
               data-slot={slot.state}
+              data-part={i}
               style={{ flex: `${slot.weight} 1 0`, ...slotLook(slot.state, data.look) }}
               className="flex min-h-[43px] min-w-[52px] items-center justify-center rounded-[6px] px-1.5"
             >
-              {slot.label}
+              {data.editing?.part === i ? (
+                <InlineText label={`Slot ${i + 1}`} value={slot.label} onFinish={data.editing.onFinish} />
+              ) : (
+                slot.label
+              )}
             </div>
           ))}
         </div>
@@ -213,7 +246,7 @@ function SlotBody(data: CardData) {
 
 /** Only the title reacts to the pointer, so the canvas can still be panned from inside a group. */
 function SubgraphContainer({ data }: NodeProps<ContainerNode>) {
-  const { onPick } = data;
+  const { onPick, onFinish } = data;
   return (
     <div
       className={`h-full w-full rounded-[14px] border border-[var(--arrow)] bg-[color-mix(in_srgb,var(--arrow)_14%,transparent)] ${
@@ -230,19 +263,20 @@ function SubgraphContainer({ data }: NodeProps<ContainerNode>) {
       <div
         className="pointer-events-auto w-fit max-w-full cursor-grab truncate rounded-[14px] px-4 pt-2.5 pb-1.5 text-xs font-medium text-[var(--label)] focus-visible:outline-2 focus-visible:outline-sky-400"
         style={{ color: data.look?.color }}
-        {...(onPick && {
-          role: 'button',
-          tabIndex: 0,
-          'aria-label': `Group ${data.title}`,
-          onClick: onPick,
-          onKeyDown: (event: KeyboardEvent) => {
-            if (event.key !== 'Enter' && event.key !== ' ') return;
-            event.preventDefault();
-            onPick();
-          },
-        })}
+        {...(onPick &&
+          !onFinish && {
+            role: 'button',
+            tabIndex: 0,
+            'aria-label': `Group ${data.title}`,
+            onClick: onPick,
+            onKeyDown: (event: KeyboardEvent) => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
+              event.preventDefault();
+              onPick();
+            },
+          })}
       >
-        {data.title}
+        {onFinish ? <InlineText label="Group title" value={data.title} onFinish={onFinish} /> : data.title}
       </div>
     </div>
   );

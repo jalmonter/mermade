@@ -96,7 +96,8 @@ function Editing({ files, store, onReload, backend, onDraftChange, onShowSource 
 
   const save = useCallback(async () => {
     // Fields apply their text when they lose focus.
-    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+    const { activeElement: field } = document;
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.blur();
     store.parseNow();
     const { source: current, errors } = store.getState();
     const chosen = diagramName(current) ?? newName.trim();

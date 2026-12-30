@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addEdge, addNode, freeId, remove } from './build';
+import { addEdge, addNode, freeId, reconnect, remove } from './build';
 import { parseFlowchart, type Graph } from './parse';
 import type { Shape } from './shapes';
 import { SAMPLE } from './sample';
@@ -147,5 +147,38 @@ describe('arrow looks', () => {
   });
   it('refuses shared arrows', () => {
     expect(line('flowchart LR\n a & b --> c', 'a->c#0', 'thick', 'end')).toMatch(/share this arrow/);
+  });
+});
+
+describe('moving an arrow', () => {
+  const move = (text: string, id: string, end: 'source' | 'target', to: string) =>
+    textOf(reconnect(text, parse(text), id, end, to));
+  it.each([
+    ['its end', 'a --> b\n  c', 'a->b#0', 'target', 'c', 'a --> c\n  b\n  c'],
+    ['its start', 'a & b\n  a -->|hi| c', 'a->c#0', 'source', 'b', 'a & b\n  b -->|hi| c'],
+    ['with labels on its cards', 'a["A"] -- hi --> b["B"]\n  c', 'a->b#0', 'target', 'c', 'a["A"] -- hi --> c\n  b["B"]\n  c'],
+    ['at the start of a chain', 'a --> b --> c\n  d', 'a->b#0', 'target', 'd', 'a --> d\n  b --> c\n  d'],
+    ['at the end of a chain', 'a --> b --> c\n  d', 'b->c#0', 'source', 'd', 'a --> b\n  d --> c\n  d'],
+    ['to the same card', 'a --> b', 'a->b#0', 'target', 'a', 'a --> a\n  b'],
+  ] as const)('%s', (_, text, id, end, to, expected) => {
+    expect(move(`flowchart LR\n  ${text}`, id, end, to)).toBe(`flowchart LR\n  ${expected}`);
+  });
+
+  it('keeps cards in their groups, and styles on their arrows', () => {
+    const text = 'flowchart LR\n subgraph g\n  a --> b\n end\n b --> c\n linkStyle 0 stroke:#f00\n linkStyle 1 stroke:#0f0\n';
+    const result = reconnect(text, parse(text), 'a->b#0', 'target', 'c');
+    if (!result.ok) throw new Error(result.message);
+    const graph = parse(result.text);
+    expect(graph.subgraphs[0].nodeIds.toSorted()).toEqual(['a', 'b']);
+    expect(graph.edges.map((e) => [e.id, e.look?.stroke])).toEqual([
+      ['a->c#0', '#f00'],
+      ['b->c#0', '#0f0'],
+    ]);
+    expect(result.edgeIds.get('a->b#0')).toBe('a->c#0');
+  });
+
+  it('refuses one that stands for several', () => {
+    const text = 'flowchart LR\n a & b --> c\n d';
+    expect(move(text, 'a->c#0', 'target', 'd')).toMatch(/written as one/);
   });
 });

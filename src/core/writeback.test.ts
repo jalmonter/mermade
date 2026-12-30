@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseFlowchart, type Graph } from './parse';
 import { SAMPLE } from './sample';
+import { BRACKETS, type Shape } from './shapes';
 import { STYLES } from './styles';
-import { editEdgeLabel, editNodeLabel, editNodeStyle, isStyleLocked, type EditResult } from './writeback';
+import { editEdgeLabel, editNodeLabel, editNodeShape, editNodeStyle, isStyleLocked, type EditResult } from './writeback';
 
 function parse(text: string): Graph {
   const outcome = parseFlowchart(text);
@@ -120,4 +121,26 @@ it('can edit everything in the sample diagram', () => {
     expect(editEdgeLabel(SAMPLE, graph, e.id, 'L').ok).toBe(true);
     expect(editEdgeLabel(SAMPLE, graph, e.id, '').ok).toBe(true);
   }
+});
+
+describe('shapes', () => {
+  const shapes = Object.keys(BRACKETS) as Shape[];
+  const change = (text: string, id: string, shape: Shape) => textOf(editNodeShape(text, parse(text), id, shape));
+  it.each(shapes)('changes a %s to every other one', (from) => {
+    const text = change('flowchart LR\n  a["Say (hi)<br/>[x]"]:::hot --> b', 'a', from);
+    for (const to of shapes) {
+      const [node] = parse(change(text, 'a', to)).nodes;
+      expect(node).toMatchObject({ shape: to, title: 'Say (hi)', subtitle: '[x]', classNames: ['hot'] });
+    }
+  });
+
+  it('changes only the brackets, and quotes text that had none', () => {
+    expect(change('flowchart LR\n  a[ Hi / you ] --> b', 'a', 'lean-right')).toBe('flowchart LR\n  a[/"Hi / you"/] --> b');
+    expect(change('flowchart LR\n  a --> b', 'b', 'diamond')).toBe('flowchart LR\n  a --> b{"b"}');
+  });
+
+  it('leaves the other way of writing shapes alone', () => {
+    const text = 'flowchart LR\n  a@{ shape: diamond, label: "A" }';
+    expect(editNodeShape(text, parse(text), 'a', 'rect').ok).toBe(false);
+  });
 });

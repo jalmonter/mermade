@@ -253,3 +253,72 @@ describe('building on the canvas', () => {
     expect(store.getState().graph?.nodes.find((n) => n.id === 'card1')?.subgraphId).toBe('s');
   });
 });
+
+describe('copies', () => {
+  const place = (store: WorkspaceStore, at: Record<string, [number, number]>) =>
+    store.moveNodes(
+      Object.entries(at).map(([id, [x, y]]) => [id, { x, y }]),
+      'drag:1',
+    );
+  const ids = (result: { ids: string[] } | { problem: string }) => ('ids' in result ? result.ids : result.problem);
+
+  it('go beside the originals with everything they had, as one step', () => {
+    const store = open('flowchart LR\n  subgraph g\n    a[A] --> b[B]\n  end\n  c');
+    place(store, { a: [0, 0], b: [320, 0] });
+    store.patchNode('a', { props: { icon: 'star' }, size: { width: 200 } }, 'x');
+    store.patchEdge('a->b#0', { sourceHandle: 'top' }, 'x');
+    const before = store.getState().source;
+    const clip = store.copy(new Set(['a', 'b']))!;
+    expect(ids(store.paste(clip))).toEqual(['a2', 'b2']);
+    measure(store);
+    const { layout, graph } = store.getState();
+    expect(layout.nodes.get('a2')).toEqual({ position: { x: 32, y: 32 }, size: { width: 200 }, props: { icon: 'star' } });
+    expect(layout.edges.get('a2->b2#0')).toEqual({ sourceHandle: 'top' });
+    expect(graph!.subgraphs[0].nodeIds.toSorted()).toEqual(['a', 'a2', 'b', 'b2']);
+    expect(ids(store.paste(clip))).toEqual(['a3', 'b3']);
+    expect(store.getState().layout.nodes.get('a3')!.position).toEqual({ x: 64, y: 64 });
+    store.undo();
+    store.undo();
+    expect(store.getState().source).toBe(before);
+  });
+
+  it('go in view if the originals are out of sight', () => {
+    const store = open('flowchart LR\n  a[A]');
+    place(store, { a: [0, 0] });
+    store.paste(store.copy(new Set(['a']))!, { x: 4000, y: 4000, width: 800, height: 600 });
+    const { x, y } = store.getState().layout.nodes.get('a2')!.position!;
+    expect([Math.abs(x + 80 - 4400) <= 16, Math.abs(y + 40 - 4300) <= 16]).toEqual([true, true]);
+  });
+
+  it('keep custom styles in another diagram', () => {
+    const from = open('flowchart LR\n  a[A]:::neutral');
+    from.createStyle('a', 'mine');
+    const to = open('flowchart LR\n  x');
+    to.paste(from.copy(new Set(['a']))!);
+    expect(to.getState().layout.styles?.has('mine')).toBe(true);
+    expect(to.getState().source).toContain('a[A]:::mine');
+  });
+
+  it('are placed automatically without positions, and shown', () => {
+    const store = open('flowchart LR\n  x');
+    const { fitRequest } = store.getState();
+    store.paste({ text: 'flowchart LR\n  a --> b' });
+    measure(store);
+    expectNoOverlap(store);
+    expect(store.getState().fitRequest).toBe(fitRequest + 1);
+    expect(store.paste({ text: 'hello' })).toHaveProperty('problem');
+  });
+});
+
+it('keeps the look of an arrow that is moved', () => {
+  const store = open('flowchart LR\n  a --> b\n  c');
+  store.patchEdge('a->b#0', { sourceHandle: 'top', sourceOffset: 8, targetHandle: 'left', targetOffset: 4 }, 'x');
+  expect(store.reconnect('a->b#0', 'target', 'c', 'bottom')).toEqual({ id: 'a->c#0' });
+  expect(store.getState().layout.edges.get('a->c#0')).toEqual({
+    sourceHandle: 'top',
+    sourceOffset: 8,
+    targetHandle: 'bottom',
+  });
+  store.undo();
+  expect(store.getState().layout.edges.get('a->b#0')).toMatchObject({ targetHandle: 'left' });
+});

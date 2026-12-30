@@ -1,10 +1,12 @@
-import { addEdge, addNode, freeId, remove, type NewNode, type RemoveResult } from './build';
+import { addEdge, addNode, freeId, reconnect, remove, type NewNode, type RemoveResult } from './build';
 import { labelSubtitle, moveTextToLabels, propsWithoutText, readCard, type CardText } from './cardText';
+import { addClip, copyCards, readClip, renamed, type Clip } from './copy';
 import { parseFlowchart, type Graph, type SourceError } from './parse';
 import { completeStyle, customOnly, sharedFor, type SharedStyles } from './repo';
-import { DEFAULT_GRID, snapCenter } from './geometry';
+import { DEFAULT_GRID, overlaps, snapCenter } from './geometry';
 import { regroup, renameGroup, ungroup, type NewGroup } from './groups';
 import { firstFree, placeNodes } from './place';
+import type { Shape } from './shapes';
 import {
   baseOf,
   inheritedLook,
@@ -21,11 +23,12 @@ import {
   type PageMode,
 } from './styles';
 import { DEFAULT_THEME, isSameTheme, type ThemeName } from './themes';
-import type { EdgeLayout, Layout, NodeLayout, Point, Size, Viewport, Workspace } from './workspace';
+import type { EdgeLayout, Layout, NodeLayout, Point, Rect, Size, Viewport, Workspace } from './workspace';
 import {
   editEdgeLabel,
   editEdgeLine,
   editNodeLabel,
+  editNodeShape,
   editNodeStyle,
   type ArrowHeads,
   type EditResult,
@@ -39,6 +42,10 @@ const HISTORY_LIMIT = 200;
 
 /** `prefix` starts the ID, as in `card1`. */
 export type NewCard = Omit<NewNode, 'id'> & { prefix: string };
+/** How far copies are from what they were copied from. */
+const COPY_OFFSET = 32;
+/** For copied cards that haven't been measured here. */
+const TYPICAL_SIZE: Size = { width: 160, height: 80 };
 const HAS_ERRORS = 'Fix the syntax error in the source first.';
 
 /** One undo step. The graph is included because the source may have a syntax error. */
@@ -74,6 +81,8 @@ export class WorkspaceStore {
   private deletedEdges = new Map<string, EdgeLayout>();
   /** Where the center of new cards goes, once their size is known. */
   private wanted = new Map<string, { center: Point; isFree: boolean }>();
+  /** Zoom to fit once new cards have been placed. */
+  private showNew = false;
   private undoStack: Snapshot[] = [];
   private redoStack: Snapshot[] = [];
   private lastChange = { key: '', time: 0 };
@@ -202,6 +211,8 @@ export class WorkspaceStore {
   setNodeStyle = (id: string, style?: string) =>
     this.editSource((text, graph) => editNodeStyle(text, graph, id, style, this.state.layout.styles));
 
+  setNodeShape = (id: string, shape: Shape) => this.editSource((text, graph) => editNodeShape(text, graph, id, shape));
+
   /** Saves a card's current look as a new style, and applies it to that card. */
   createStyle = (id: string, name: string): string | undefined => {
     const { layout } = this.state;
@@ -320,11 +331,11 @@ export class WorkspaceStore {
 
   /**
    * Adds a card, with an arrow to it if `from` is given, and in the group `to`. With `isFree`, it moves aside if
-   * something is already there.
+   * something is already there. Without a `center`, it goes next to `from`.
    */
   addCard = (
     { prefix, ...card }: NewCard,
-    center: Point,
+    center: Point | undefined,
     { from, to, isFree = false }: { from?: string; to?: string; isFree?: boolean } = {},
   ): { id: string } | { problem: string } => {
     this.parseNow();
@@ -334,7 +345,7 @@ export class WorkspaceStore {
     // Nothing remembered about a deleted card with this name applies to the new one.
     this.deletedNodes.delete(id);
     if (from !== undefined) this.deletedEdges.delete(`${from}->${id}#0`);
-    this.wanted.set(id, { center, isFree });
+    if (center) this.wanted.set(id, { center, isFree });
     const problem = this.editSource((text, current) => {
       const added = addNode(text, current, { id, ...card }, from);
       if (!added.ok || to === undefined) return added;
@@ -357,6 +368,107 @@ export class WorkspaceStore {
       edges: new Map(layout.edges).set(id, handles),
     });
   };
+
+  /** Moves one end of an arrow to another card, and to a side of it if `handle` is given. */
+  reconnect = (
+    id: string,
+    end: 'source' | 'target',
+    nodeId: string,
+    handle?: EdgeLayout['sourceHandle'],
+  ): { id: string } | { problem: string } => {
+    let newId = id;
+    const problem = this.editEdges(
+      (text, graph) => reconnect(text, graph, id, end, nodeId),
+      undefined,
+      (edges, ids) => {
+        newId = ids.get(id)!;
+        this.deletedEdges.delete(newId);
+        const { sourceHandle, targetHandle, sourceOffset, targetOffset, ...entry } = edges.get(newId) ?? {};
+        // The other end stays where it is on its card.
+        const kept = end === 'source' ? { targetHandle, targetOffset } : { sourceHandle, sourceOffset };
+        edges.set(newId, withoutUndefined({ ...entry, ...kept, [`${end}Handle`]: handle }));
+      },
+    );
+    return problem === undefined ? { id: newId } : { problem };
+  };
+
+  /** Cards with the arrows between them, or a whole `group`. */
+  copy = (nodeIds: ReadonlySet<string>, group?: string): Clip | undefined => {
+    this.parseNow();
+    const { graph, source, layout, errors } = this.state;
+    if (!graph || errors.length > 0 || nodeIds.size === 0) return undefined;
+    return copyCards(source, graph, layout, nodeIds, group);
+  };
+
+  /** Adds copied cards next to the originals, or in the middle of `view` if they would be out of sight. */
+  paste = (clip: Clip, view?: Rect): { ids: string[] } | { problem: string } => {
+    this.parseNow();
+    const { graph, layout, errors } = this.state;
+    if (!graph || errors.length > 0) return { problem: HAS_ERRORS };
+    const read = readClip(clip);
+    if (!read) return { problem: "There's no Mermaid flowchart to paste." };
+    const copied = [...(read.layout?.nodes ?? [])].flatMap(([id, { position, size }]) =>
+      position ? [{ id, position, size }] : [],
+    );
+    const isPlaced = copied.length === read.graph.nodes.length;
+    const { shift, isCentered } = isPlaced ? this.pasteShift(copied, view) : { shift: { x: 0, y: 0 }, isCentered: true };
+    // Only here does the group's name mean the same group.
+    const isHere = read.layout?.diagramId === layout.diagramId && !isCentered;
+    const to = isHere && graph.subgraphs.some((s) => s.id === read.parent) ? read.parent : undefined;
+
+    const alongside: Partial<Layout> = {};
+    let ids: string[] = [];
+    const problem = this.editSource((text, current) => {
+      const added = addClip(text, current, read);
+      if (!added.ok) return added;
+      const { names } = added;
+      ids = read.graph.nodes.map((n) => names.get(n.id)!);
+      let result = { text: added.text, edgeIds: new Map([...added.edges.values()].map((id) => [id, id])) };
+      const outcome = parseFlowchart(added.text);
+      const moved = to !== undefined && outcome.ok && regroup(added.text, outcome.graph, new Set(ids), to);
+      if (moved && moved.ok) result = moved;
+      const { nodes = [], edges = [], styles = [] } = read.layout ?? {};
+      const newNodes = renamed(new Map(nodes), names).map(([id, { position, ...entry }]): [string, NodeLayout] => [
+        id,
+        isPlaced ? { ...entry, position: { x: position!.x + shift.x, y: position!.y + shift.y } } : entry,
+      ]);
+      const newEdges = new Map(edges);
+      for (const id of names.values()) this.deletedNodes.delete(id);
+      for (const id of added.edges.values()) this.deletedEdges.delete(result.edgeIds.get(id)!);
+      alongside.nodes = new Map([...layout.nodes, ...newNodes]);
+      alongside.edges = new Map([
+        ...layout.edges,
+        ...[...added.edges].flatMap(([old, id]): [string, EdgeLayout][] =>
+          newEdges.has(old) ? [[result.edgeIds.get(id)!, newEdges.get(old)!]] : [],
+        ),
+      ]);
+      // Custom styles from another diagram. This one's own win.
+      if (new Map(styles).size > 0) alongside.styles = new Map([...styles, ...(layout.styles ?? [])]);
+      this.showNew = !isPlaced;
+      return { ok: true, text: result.text };
+    }, alongside);
+    return problem === undefined ? { ids } : { problem };
+  };
+
+  private pasteShift(copied: { position: Point; size?: Partial<Size> }[], view?: Rect): { shift: Point; isCentered: boolean } {
+    const { layout } = this.state;
+    const taken = new Set([...positionsOf(layout.nodes).values()].map(({ x, y }) => `${x},${y}`));
+    let by = 0;
+    while (copied.some(({ position: { x, y } }) => taken.has(`${x + by},${y + by}`))) by += COPY_OFFSET;
+    const rects = copied.map(({ position, size }) => ({ x: position.x + by, y: position.y + by, ...TYPICAL_SIZE, ...size }));
+    if (!view || rects.some((r) => overlaps(r, view))) return { shift: { x: by, y: by }, isCentered: false };
+    const [left, top] = [Math.min(...rects.map((r) => r.x)), Math.min(...rects.map((r) => r.y))];
+    const [right, bottom] = [Math.max(...rects.map((r) => r.x + r.width)), Math.max(...rects.map((r) => r.y + r.height))];
+    const grid = layout.grid ?? DEFAULT_GRID;
+    const snap = (value: number) => Math.round(value / grid) * grid;
+    return {
+      shift: {
+        x: by + snap(view.x + view.width / 2 - (left + right) / 2),
+        y: by + snap(view.y + view.height / 2 - (top + bottom) / 2),
+      },
+      isCentered: true,
+    };
+  }
 
   /** Deletes cards with their arrows, and single arrows, as one undo step. */
   removeItems = (nodeIds: ReadonlySet<string>, edgeIds: ReadonlySet<string>): string | undefined => {
@@ -392,7 +504,11 @@ export class WorkspaceStore {
   ungroup = (id: string): string | undefined => this.editEdges((text, graph) => ungroup(text, graph, id));
 
   /** For edits that can change edge IDs, so that edges keep their layout. */
-  private editEdges(edit: (text: string, graph: Graph) => RemoveResult, key?: string): string | undefined {
+  private editEdges(
+    edit: (text: string, graph: Graph) => RemoveResult,
+    key?: string,
+    adjust?: (edges: Map<string, EdgeLayout>, ids: Map<string, string>) => void,
+  ): string | undefined {
     this.parseNow();
     const { graph, source, layout, errors } = this.state;
     if (!graph || errors.length > 0) return HAS_ERRORS;
@@ -403,6 +519,7 @@ export class WorkspaceStore {
       const entry = layout.edges.get(old);
       if (entry) edges.set(id, entry);
     }
+    adjust?.(edges, result.edgeIds);
     return this.editSource(() => result, { edges }, key);
   }
 
@@ -562,8 +679,9 @@ export class WorkspaceStore {
     for (const n of graph.nodes) this.deletedNodes.delete(n.id);
     this.update({
       layout: { ...layout, nodes },
-      fitRequest: this.state.fitRequest + (isEmpty && chosen.size === 0 ? 1 : 0),
+      fitRequest: this.state.fitRequest + ((isEmpty && chosen.size === 0) || this.showNew ? 1 : 0),
     });
+    this.showNew = false;
   }
 
   private update(patch: Partial<WorkspaceState>): void {

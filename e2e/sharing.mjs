@@ -119,6 +119,23 @@ try {
   await reload();
   await eventually('reload shows the new text', async () => (await f.locator('[data-id=b]').textContent()).includes('Store'));
 
+  // Shortcuts on the canvas, which VS Code passes on to the page.
+  const text = () => f.locator('.cm-content').innerText();
+  await f.locator('[data-id=b]').click();
+  // What VS Code's Copy and Paste do in a page. The commands themselves need this window to be in front.
+  await f.evaluate(() => document.execCommand('copy'));
+  await f.evaluate(() => document.execCommand('paste'));
+  await eventually('cards can be copied and pasted', async () => (await text()).includes('b2["Store"]'), text);
+  await p.keyboard.press('Meta+d');
+  await eventually('and duplicated', async () => (await text()).includes('b3["Store"]'), text);
+  await p.keyboard.press('Tab');
+  await until(() => f.locator('.react-flow textarea').isVisible());
+  await p.keyboard.type('Typed');
+  await p.keyboard.press('Enter');
+  await eventually('Tab adds a card to type in', async () => (await text()).includes('["Typed"]'), text);
+  for (let i = 0; i < 4; i++) await f.getByRole('button', { name: 'Undo' }).click();
+  await eventually('and undone', async () => !(await text()).includes('b2'), text);
+
   const before = rd('README.md');
   await f.locator('.cm-line').first().click();
   await f.locator('.cm-content').press('Meta+ArrowDown');
