@@ -1,7 +1,7 @@
 {
   "name": "mermade-vscode",
   "displayName": "Mermade",
-  "publisher": "mermade",
+  "publisher": "jalmonter",
   "version": "0.1.0",
   "description": "Drag, style, and save the layout of Mermaid flowcharts in your Markdown files",
   "license": "MIT",
@@ -19,7 +19,6 @@
     "url": "https://github.com/jalmonter/mermade/issues"
   },
   "pricing": "Free",
-  "private": true,
   "engines": {
     "vscode": "^1.100.0"
   },

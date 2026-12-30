@@ -6,6 +6,8 @@ Mermaid places everything for you, which often isn't what you want. Mermade lets
 styles. The text stays plain Mermaid in your Markdown, and the layout is saved next to it, in your repository. Anyone
 without Mermade still sees a normal Mermaid diagram.
 
+![The Mermade editor, with a flowchart's Mermaid text on the left and its cards arranged on a canvas](https://raw.githubusercontent.com/jalmonter/mermade/main/docs/editor-light.png)
+
 ## Get started
 
 1. Open a Markdown file that has a Mermaid flowchart.
