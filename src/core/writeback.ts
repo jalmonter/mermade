@@ -1,4 +1,4 @@
-import { parseFlowchart, type Graph, type SourceRange } from './parse';
+import { headerRange, parseFlowchart, type Direction, type Graph, type SourceRange } from './parse';
 import { BRACKETS, type Shape } from './shapes';
 import { registeredStyle, type CustomStyles } from './styles';
 
@@ -64,6 +64,15 @@ export function editNodeShape(text: string, graph: Graph, id: string, shape: Sha
   const next = splice(text, { start: labelAt, end: range ? range.end + closing : labelAt }, open + label + close);
   return verify(next, graph, (expected) => {
     expected.nodes.find((n) => n.id === id)!.shape = shape;
+  });
+}
+
+export function editDirection(text: string, graph: Graph, direction: Direction): EditResult {
+  const range = headerRange(text);
+  const keyword = range && /^[\w-]+/.exec(text.slice(range.start, range.end))?.[0];
+  if (!keyword) return fail(`The direction can't be changed from the canvas. ${EDIT_IN_SOURCE}`);
+  return verify(splice(text, range, `${keyword} ${direction}`), graph, (expected) => {
+    expected.direction = direction;
   });
 }
 

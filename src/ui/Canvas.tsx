@@ -7,18 +7,21 @@ import {
   Panel,
   ReactFlow,
   useReactFlow,
+  ViewportPortal,
   type FinalConnectionState,
   type OnConnectEnd,
   type OnEdgesChange,
   type OnReconnect,
   type OnNodesChange,
+  type Viewport,
 } from '@xyflow/react';
 import { readCard } from '../core/cardText';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react';
+import { align, boundsOf, distribute, guidesFor, pull, type Alignment, type Arrangement, type Guide } from '../core/arrange';
 import { previewNode } from '../core/build';
 import { dropTargets, groupAt, startOfDrag, type Drag } from '../core/drop';
-import { nodesInGroup } from '../core/groups';
-import { clampOffset, containerRects, DEFAULT_GRID, pickHandles, snapCenter } from '../core/geometry';
+import { groupsAround, nodesInGroup } from '../core/groups';
+import { clampOffset, containerRects, DEFAULT_GRID, overlaps, pickHandles, snapCenter } from '../core/geometry';
 import type { Clip } from '../core/copy';
 import type { Shape } from '../core/shapes';
 import type { NewCard, WorkspaceState, WorkspaceStore } from '../core/store';
@@ -27,6 +30,7 @@ import { useCanvasColor } from './usePageMode';
 import type { GraphNode } from '../core/parse';
 import type { HandleSide, Layout, Point, Rect, Size } from '../core/workspace';
 import { toLines } from '../core/writeback';
+import { ArrangeBar, KeepBar } from './ArrangeBar';
 import { edgeTypes, type LabeledEdge } from './edges';
 import type { Editing, FinishEdit } from './InlineText';
 import { Toolbox, type CardPreview } from './Toolbox';
@@ -63,6 +67,10 @@ interface Props {
   editing?: Editing;
   onEdit?: (editing: Editing | undefined) => void;
   onProblem?: (message: string | undefined) => void;
+  /** Being shown instead of the saved positions, until it is kept or not. `state` already has it. */
+  arrangement?: Arrangement;
+  onArrange?: (options: { ids: ReadonlySet<string> }) => void;
+  onArranged?: (isKept: boolean) => void;
   /** Part of a longer page: scrolling moves the page instead of zooming. */
   embedded?: boolean;
 }
@@ -77,12 +85,16 @@ export function Canvas({
   editing,
   onEdit,
   onProblem,
+  arrangement,
+  onArrange,
+  onArranged,
   embedded = false,
 }: Props) {
   const { graph, layout, sizes, fitRequest } = state;
-  const { fitView, screenToFlowPosition, setCenter, getZoom } = useReactFlow();
+  const { fitView, screenToFlowPosition, setCenter, getZoom, getViewport, setViewport } = useReactFlow();
   const frame = useRef<HTMLDivElement>(null);
-  const isEditable = onAdded !== undefined;
+  const isArranging = arrangement !== undefined;
+  const isEditable = onAdded !== undefined && !isArranging;
   const colors = resolveColors(mode, layout);
   const canvas = useCanvasColor(mode)(colors.canvas);
   const variables = {
@@ -101,6 +113,9 @@ export function Canvas({
     () => (isEditable ? (group: string) => onSelect({ ...NOTHING, group }) : undefined),
     [isEditable, onSelect],
   );
+
+  /** What the dragged cards are lined up with. */
+  const [guides, setGuides] = useState<Guide[]>([]);
 
   const [preview, setPreview] = useState<CardPreview>();
   const previewCard = preview?.card;
@@ -190,6 +205,39 @@ export function Canvas({
     if (fitRequest > 0 && store.getState().graph?.nodes.length) void fitView({ padding: '8%', maxZoom: 1 });
   }, [store, fitRequest, fitView]);
 
+  // Show all of a new arrangement, wherever it is, and go back if it isn't kept.
+  const viewBefore = useRef<Viewport>(undefined);
+  useEffect(() => {
+    if (arrangement) {
+      const view = viewRect();
+      const rects = cardRects({ ...store.getState(), layout: { ...store.getState().layout, nodes: arrangement.nodes } });
+      const isInView = [...(arrangement.ids ?? [])].every((id) => isInside(rects.get(id)!, view));
+      if (arrangement.ids && isInView) return;
+      viewBefore.current ??= getViewport();
+      void fitView({ padding: '8%', maxZoom: 1 });
+    } else if (viewBefore.current) {
+      void setViewport(viewBefore.current);
+      viewBefore.current = undefined;
+    }
+  }, [store, arrangement, viewRect, fitView, getViewport, setViewport]);
+  const keep = useCallback(() => {
+    viewBefore.current = undefined;
+    onArranged?.(true);
+  }, [onArranged]);
+  useEffect(() => {
+    if (!isArranging) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const { target, key, repeat } = event;
+      if (!isCanvas(target) || repeat || (key !== 'Escape' && key !== 'Enter')) return;
+      if (key === 'Enter' && target instanceof Element && target.closest('button')) return;
+      event.preventDefault();
+      if (key === 'Enter') keep();
+      else onArranged?.(false);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [isArranging, keep, onArranged]);
+
   // A card that was added out of sight comes into view, so its text can be typed.
   const typedCard = editing?.kind === 'card' ? editing.id : undefined;
   const typedAt = typedCard === undefined ? undefined : layout.nodes.get(typedCard)?.position;
@@ -198,9 +246,8 @@ export function Canvas({
     if (!isTypedPlaced) return;
     const { layout, sizes } = store.getState();
     const [at, size, view] = [layout.nodes.get(typedCard!)!.position!, sizes.get(typedCard!)!, viewRect()];
-    const isInView =
-      at.x >= view.x && at.y >= view.y && at.x + size.width <= view.x + view.width && at.y + size.height <= view.y + view.height;
-    if (!isInView) void setCenter(at.x + size.width / 2, at.y + size.height / 2, { zoom: getZoom(), duration: 200 });
+    if (!isInside({ ...at, ...size }, view))
+      void setCenter(at.x + size.width / 2, at.y + size.height / 2, { zoom: getZoom(), duration: 200 });
   }, [store, typedCard, isTypedPlaced, viewRect, setCenter, getZoom]);
 
   const onNodesChange = useCallback<OnNodesChange<CanvasNode>>(
@@ -215,9 +262,15 @@ export function Canvas({
         const id = group.id.slice(CONTAINER.length);
         const rect = containerRects(graph, cardRects(store.getState())).find((c) => c.subgraph.id === id)?.rect;
         if (!rect) return;
+        const ids = nodesInGroup(graph, id);
+        const others = inView(othersThan(store.getState(), ids, id), viewRect());
+        const raw = { ...rect, ...group.position! };
+        const near = pull(raw, others, GUIDE_REACH / getZoom());
         const by = (to: number, from: number) => Math.round((to - from) / grid) * grid;
-        const [dx, dy] = [by(group.position!.x, rect.x), by(group.position!.y, rect.y)];
-        const members = nodesInGroup(graph, id).flatMap((member): [string, Point][] => {
+        const dx = near.x === undefined ? by(raw.x, rect.x) : raw.x + near.x - rect.x;
+        const dy = near.y === undefined ? by(raw.y, rect.y) : raw.y + near.y - rect.y;
+        setGuides(guidesFor({ ...rect, x: rect.x + dx, y: rect.y + dy }, others));
+        const members = ids.flatMap((member): [string, Point][] => {
           const at = layout.nodes.get(member)?.position;
           return at ? [[member, { x: at.x + dx, y: at.y + dy }]] : [];
         });
@@ -238,7 +291,7 @@ export function Canvas({
                 x: from.x + Math.sign(change.position.x - from.x) * grid,
                 y: from.y + Math.sign(change.position.y - from.y) * grid,
               };
-          moves.push([change.id, snapCenter(to, size, grid)]);
+          moves.push([change.id, to]);
         } else if (change.type === 'select') picked.push([change.id, change.selected]);
       }
       if (measured.length > 0) {
@@ -246,12 +299,40 @@ export function Canvas({
         store.setSizes(measured);
         setContainerSizes((previous) => new Map([...previous, ...measured]));
       }
-      if (moves.length > 0) store.moveNodes(moves, dragKey.current ?? 'arrow-keys');
+      if (moves.length > 0) {
+        // All by the same distance, so cards that are lined up stay that way.
+        const [[first, to]] = moves;
+        const snapped = snapCenter(to, sizes.get(first)!, grid);
+        const shift = { x: snapped.x - to.x, y: snapped.y - to.y };
+        if (dragKey.current) {
+          const others = inView(
+            othersThan(
+              store.getState(),
+              moves.map(([id]) => id),
+            ),
+            viewRect(),
+          );
+          const moving = boundsOf(moves.map(([id, at]) => ({ ...at, ...sizes.get(id)! })));
+          const near = pull(moving, others, GUIDE_REACH / getZoom());
+          shift.x = near.x ?? shift.x;
+          shift.y = near.y ?? shift.y;
+          setGuides(guidesFor({ ...moving, x: moving.x + shift.x, y: moving.y + shift.y }, others));
+        } else {
+          // A card that is off the grid shouldn't also move sideways.
+          const from = layout.nodes.get(first)!.position!;
+          if (to.x === from.x) shift.x = 0;
+          if (to.y === from.y) shift.y = 0;
+        }
+        store.moveNodes(
+          moves.map(([id, at]) => [id, { x: at.x + shift.x, y: at.y + shift.y }]),
+          dragKey.current ?? 'arrow-keys',
+        );
+      }
       if (picked.length > 0) {
         onSelect(({ nodes, edges }) => ({ nodes: withChanges(nodes, picked), edges }));
       }
     },
-    [store, onSelect],
+    [store, onSelect, viewRect, getZoom],
   );
 
   const onEdgesChange = useCallback<OnEdgesChange<LabeledEdge>>(
@@ -428,6 +509,7 @@ export function Canvas({
       const key = dragKey.current;
       dragKey.current = undefined;
       setDrag(undefined);
+      setGuides([]);
       const state = store.getState();
       if (!drag || !state.graph) return;
       const targets = [...dropTargets(state.graph, drag, cardRects(state))];
@@ -444,6 +526,10 @@ export function Canvas({
     onProblem?.('problem' in result ? result.problem : undefined);
     if ('id' in result) onAdded?.(result.id, 'group');
   };
+
+  const chosenIds = graph && selection.group !== undefined ? new Set(nodesInGroup(graph, selection.group)) : selection.nodes;
+  const rectsOfChosen = () => new Map([...cardRects(store.getState())].filter(([id]) => chosenIds.has(id)));
+  const move = (moves: Iterable<[string, Point]>) => store.moveNodes(moves, `arrange:${crypto.randomUUID()}`);
 
   return (
     <ReactFlow<CanvasNode, LabeledEdge>
@@ -465,6 +551,8 @@ export function Canvas({
       defaultViewport={layout.viewport}
       connectionMode={ConnectionMode.Loose}
       nodesConnectable={isEditable}
+      nodesDraggable={!isArranging}
+      elementsSelectable={!isArranging}
       connectOnClick={false}
       connectionLineType={ConnectionLineType.SmoothStep}
       onConnectEnd={onConnectEnd}
@@ -496,16 +584,37 @@ export function Canvas({
       {isEditable && (
         <Toolbox styling={layout} onAdd={(card, center, isFree) => add(card, center, { isFree })} onPreview={setPreview} />
       )}
-      {isEditable && selection.nodes.size > 1 && !drag && (
+      {isEditable && chosenIds.size > 1 && !drag && (
         <Panel position="top-center">
-          <button
-            type="button"
-            onClick={groupSelected}
-            className="cursor-pointer rounded-lg border border-line bg-raised px-3 py-1.5 text-sm text-ink shadow-lg hover:bg-hover"
-          >
-            Group {selection.nodes.size} cards
-          </button>
+          <ArrangeBar
+            count={chosenIds.size}
+            onGroup={selection.group === undefined ? groupSelected : undefined}
+            onAlign={(to: Alignment) => move(align(rectsOfChosen(), to, layout.grid))}
+            onDistribute={(axis) => move(distribute(rectsOfChosen(), axis))}
+            onTidy={() => onArrange?.({ ids: chosenIds })}
+          />
         </Panel>
+      )}
+      {isArranging && (
+        // The Arrange menu covers the top.
+        <Panel position="bottom-center">
+          <KeepBar onKeep={keep} onCancel={() => onArranged?.(false)} />
+        </Panel>
+      )}
+      {guides.length > 0 && (
+        <ViewportPortal>
+          <svg data-testid="guides" className="pointer-events-none absolute z-[1002] size-px overflow-visible" aria-hidden>
+            {guides.map(({ axis, at, from, to }) => (
+              <path
+                key={`${axis}${at}`}
+                d={axis === 'x' ? `M${at} ${from}V${to}` : `M${from} ${at}H${to}`}
+                stroke="#e5348b"
+                strokeWidth="1"
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+          </svg>
+        </ViewportPortal>
       )}
       {isEditable && graph?.nodes.length === 0 && !preview && (
         <Panel position="top-center" className="pointer-events-none mt-[25vh]! text-sm text-[var(--label)]">
@@ -518,6 +627,8 @@ export function Canvas({
 
 /** Moving an arrow is handled when it ends, because it can end anywhere on a card. */
 const KEEP: OnReconnect<LabeledEdge> = () => {};
+/** How close cards have to be to line up, on the screen. */
+const GUIDE_REACH = 6;
 const CLIP_TYPE = 'application/x-mermade';
 /** How close to a dot an arrow has to end to stay on that side. */
 const DOT_REACH = 16;
@@ -637,6 +748,21 @@ function cardRects({ graph, layout, sizes }: WorkspaceState): Map<string, Rect> 
   }
   return rects;
 }
+
+/** Everything that dragged cards could line up with: other cards, and for a group, other groups. */
+function othersThan(state: WorkspaceState, ids: string[], group?: string): Rect[] {
+  const moved = new Set(ids);
+  const rects = cardRects(state);
+  const cards = [...rects].flatMap(([id, rect]) => (moved.has(id) ? [] : [rect]));
+  if (group === undefined || !state.graph) return cards;
+  const { graph } = state;
+  const around = new Set(ids.flatMap((id) => groupsAround(graph, id)));
+  return [...cards, ...containerRects(graph, rects).flatMap(({ subgraph, rect }) => (around.has(subgraph.id) ? [] : [rect]))];
+}
+
+const isInside = (r: Rect, view: Rect) =>
+  r.x >= view.x && r.y >= view.y && r.x + r.width <= view.x + view.width && r.y + r.height <= view.y + view.height;
+const inView = (rects: Rect[], view: Rect) => rects.filter((r) => overlaps(r, view));
 
 function buildElements(
   graph: WorkspaceState['graph'],

@@ -10,6 +10,15 @@ const PATHS = {
   export: 'M12 15V3M7.5 7.5 12 3l4.5 4.5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6',
   code: 'M4 5h16v14H4ZM10 5v14',
   add: 'M12 5v14M5 12h14',
+  alignLeft: 'M4 3v18M8 7h12M8 7v3h12V7M8 14h7v3H8Z',
+  alignCenter: 'M12 3v4M12 10v4M12 17v4M5 7h14v3H5ZM8 14h8v3H8Z',
+  alignRight: 'M20 3v18M4 7h12v3H4ZM9 14h7v3H9Z',
+  alignTop: 'M3 4h18M7 8v12h3V8ZM14 8v7h3V8Z',
+  alignMiddle: 'M3 12h4M10 12h4M17 12h4M7 5v14h3V5ZM14 8v8h3V8Z',
+  alignBottom: 'M3 20h18M7 4v12h3V4ZM14 9v7h3V9Z',
+  spaceAcross: 'M4 3v18M20 3v18M9.5 8h5v8h-5Z',
+  spaceDown: 'M3 4h18M3 20h18M8 9.5h8v5H8Z',
+  tidy: 'M3 9h6v6H3ZM15 3h6v6h-6ZM15 15h6v6h-6ZM9 12h3M15 6h-3v12h3',
   chevron: 'm7 10 5 5 5-5',
 };
 export type Glyph = keyof typeof PATHS;

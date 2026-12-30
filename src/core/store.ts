@@ -1,7 +1,8 @@
 import { addEdge, addNode, freeId, reconnect, remove, type NewNode, type RemoveResult } from './build';
 import { labelSubtitle, moveTextToLabels, propsWithoutText, readCard, type CardText } from './cardText';
 import { addClip, copyCards, readClip, renamed, type Clip } from './copy';
-import { parseFlowchart, type Graph, type SourceError } from './parse';
+import { tidy, type Arrangement } from './arrange';
+import { parseFlowchart, type Direction, type Graph, type SourceError } from './parse';
 import { completeStyle, customOnly, sharedFor, type SharedStyles } from './repo';
 import { DEFAULT_GRID, overlaps, snapCenter } from './geometry';
 import { regroup, renameGroup, ungroup, type NewGroup } from './groups';
@@ -25,6 +26,7 @@ import {
 import { DEFAULT_THEME, isSameTheme, type ThemeName } from './themes';
 import type { EdgeLayout, Layout, NodeLayout, Point, Rect, Size, Viewport, Workspace } from './workspace';
 import {
+  editDirection,
   editEdgeLabel,
   editEdgeLine,
   editNodeLabel,
@@ -553,18 +555,39 @@ export class WorkspaceStore {
     this.update({ layout: { ...this.state.layout, grid } });
   };
 
-  /** Lays everything out again. Keeps node sizes and props, and edge types. */
-  resetLayout = (): void => {
-    const { layout } = this.state;
-    this.record();
-    this.deletedNodes.clear();
-    this.deletedEdges.clear();
-    const nodes = new Map<string, NodeLayout>();
-    for (const [id, { size, props }] of layout.nodes) nodes.set(id, withoutUndefined({ size, props }));
-    const edges = new Map<string, EdgeLayout>();
-    for (const [id, { type }] of layout.edges) if (type) edges.set(id, { type });
-    this.update({ layout: { ...layout, nodes, edges } });
-    this.placeMissing();
+  /** Lays out some cards again, or all of them, without changing anything yet. */
+  arrange = ({ ids, direction }: { ids?: ReadonlySet<string>; direction?: Direction }): Arrangement | { problem: string } => {
+    this.parseNow();
+    const { graph, source, layout, sizes, errors } = this.state;
+    if (!graph || errors.length > 0) return { problem: HAS_ERRORS };
+    if (!graph.nodes.every((n) => sizes.has(n.id) && layout.nodes.get(n.id)?.position)) {
+      return { problem: 'Some cards are still being placed. Try again in a moment.' };
+    }
+    const { nodes, edges } = layout;
+    const turned = direction !== graph.direction ? direction : undefined;
+    return {
+      ...tidy(turned ? { ...graph, direction: turned } : graph, layout, sizes, ids),
+      from: { source, nodes, edges },
+      direction: turned,
+      ids,
+    };
+  };
+
+  /** Returns a message if it was refused. */
+  keepArrangement = ({ nodes, edges, direction, ids }: Arrangement): string | undefined => {
+    if (direction) {
+      const problem = this.editSource((text, graph) => editDirection(text, graph, direction), { nodes, edges });
+      if (problem) return problem;
+    } else {
+      this.record();
+      this.update({ layout: { ...this.state.layout, nodes, edges } });
+    }
+    if (!ids) {
+      // Cards that come back would go to where they were in the old arrangement.
+      this.deletedNodes.clear();
+      this.deletedEdges.clear();
+    }
+    return undefined;
   };
 
   /** Swaps in other content as one undoable step. */

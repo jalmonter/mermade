@@ -1,10 +1,11 @@
 import { ReactFlowProvider } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
+import type { Arrangement } from '../core/arrange';
 import { importFile } from '../core/files';
 import { starterWorkspace } from '../core/starter';
-import type { SourceError } from '../core/parse';
-import type { WorkspaceStore } from '../core/store';
+import type { Direction, SourceError } from '../core/parse';
+import type { WorkspaceState, WorkspaceStore } from '../core/store';
 import { newLayout, serializeLayout, serializeWorkspace } from '../core/workspace';
 import { Canvas, type Selection } from './Canvas';
 import { classicFile } from './classicPicture';
@@ -29,6 +30,8 @@ const TABS: [Tab, string][] = [
 ];
 const NO_ERRORS: SourceError[] = [];
 const NOTHING: Selection = { nodes: new Set(), edges: new Set() };
+const isFrom = ({ from }: Arrangement, { source, layout }: WorkspaceState) =>
+  from.source === source && from.nodes === layout.nodes && from.edges === layout.edges;
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 interface AppProps {
@@ -44,6 +47,7 @@ export function App({ store, loadProblem, repositoryBar }: AppProps) {
   const [problem, setProblem] = useState(loadProblem);
   const [selection, setSelection] = useState(NOTHING);
   const [editing, setEditing] = useState<Editing>();
+  const [arrangement, setArrangement] = useState<Arrangement>();
   const [view, setView] = useState<ViewMode>('interactive');
   const pageMode = usePageMode();
   const [chosenMode, setMode] = useState<PageMode>();
@@ -94,6 +98,30 @@ export function App({ store, loadProblem, repositoryBar }: AppProps) {
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [store, undo]);
 
+  // Any other change to the diagram means that the arrangement no longer fits.
+  if (arrangement && !isFrom(arrangement, state)) setArrangement(undefined);
+  const shown = useMemo(
+    () => (arrangement ? { ...state, layout: { ...state.layout, nodes: arrangement.nodes, edges: arrangement.edges } } : state),
+    [state, arrangement],
+  );
+  const arrange = useCallback(
+    (options: { ids?: ReadonlySet<string>; direction?: Direction }) => {
+      const result = store.arrange(options);
+      setProblem('problem' in result ? result.problem : undefined);
+      if ('problem' in result) return;
+      setEditing(undefined);
+      setArrangement(result);
+    },
+    [store],
+  );
+  const finishArranging = useCallback(
+    (isKept: boolean) => {
+      setArrangement(undefined);
+      if (isKept && arrangement) setProblem(store.keepArrangement(arrangement));
+    },
+    [store, arrangement],
+  );
+
   const onAdded = useCallback((id: string, kind: 'card' | 'group') => {
     // Its title is ready to be typed.
     setEditing({ kind, id, part: 'text' });
@@ -123,7 +151,10 @@ export function App({ store, loadProblem, repositoryBar }: AppProps) {
       else if (view === 'classic') download(`diagram.${format}`, await classicFile(state.source, format));
       else {
         // Take the selection outline off first, so it isn't part of the image.
-        flushSync(() => setSelection(NOTHING));
+        flushSync(() => {
+          setSelection(NOTHING);
+          setArrangement(undefined);
+        });
         download(`diagram.${format}`, await captureDiagram(format));
       }
       setProblem(undefined);
@@ -193,7 +224,14 @@ export function App({ store, loadProblem, repositoryBar }: AppProps) {
         onViewChange={(next) => {
           setSelection(NOTHING);
           setEditing(undefined);
+          setArrangement(undefined);
           setView(next);
+        }}
+        direction={arrangement?.direction ?? state.graph?.direction}
+        onArrange={(direction = arrangement?.direction) => {
+          // Back to how it is now.
+          if (direction && direction === state.graph?.direction) setArrangement(undefined);
+          else arrange({ direction });
         }}
         onNew={() => {
           setSelection(NOTHING);
@@ -269,8 +307,11 @@ export function App({ store, loadProblem, repositoryBar }: AppProps) {
               <Canvas
                 mode={mode}
                 store={store}
-                state={state}
+                state={shown}
                 selection={selection}
+                arrangement={arrangement}
+                onArrange={arrange}
+                onArranged={finishArranging}
                 onSelect={setSelection}
                 editing={editing}
                 onEdit={setEditing}

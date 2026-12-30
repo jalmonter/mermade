@@ -225,6 +225,12 @@ export function readStatements(text: string): Statement[] {
   return found;
 }
 
+/** The first statement, as in `flowchart LR`. */
+export function headerRange(text: string): SourceRange | undefined {
+  const { ast } = flowchart.parse(text, { config: {} } as ParseContext);
+  return (ast as unknown as AstPart).children?.find((part) => part.type === 'Header')?.range;
+}
+
 const IGNORED_STATEMENTS: Record<string, string> = {
   Click: '`click`',
   Direction: 'directions inside subgraphs',

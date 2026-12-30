@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { IMPORT_TYPES } from '../core/files';
 import { DEFAULT_GRID } from '../core/geometry';
+import type { Direction } from '../core/parse';
 import type { WorkspaceState, WorkspaceStore } from '../core/store';
 import { colorSharing, hasOwnColors } from '../core/repo';
 import { resolveColors, type PageMode } from '../core/styles';
@@ -30,6 +31,12 @@ const MODE_NAMES: [PageMode, string][] = [
   ['dark', 'Dark page'],
 ];
 const COLOR_NAMES = { canvas: 'Canvas', arrow: 'Arrows', label: 'Arrow labels' };
+const DIRECTIONS: [Direction, string][] = [
+  ['LR', 'Right'],
+  ['TB', 'Down'],
+  ['RL', 'Left'],
+  ['BT', 'Up'],
+];
 const GRIDS: [number, string][] = [
   [1, 'Off'],
   [8, '8 px'],
@@ -56,6 +63,10 @@ interface Props {
   mode: PageMode;
   onModeChange: (mode: PageMode) => void;
   onViewChange: (view: ViewMode) => void;
+  /** The direction being shown, which may not be kept yet. */
+  direction?: Direction;
+  /** Shows a new arrangement of the whole diagram, to be kept or not. */
+  onArrange: (direction?: Direction) => void;
   onNew: () => void;
   onOpenExample: () => void;
   onImport: (file: File) => void;
@@ -71,6 +82,8 @@ export function Toolbar({
   onViewChange,
   mode,
   onModeChange,
+  direction,
+  onArrange,
   onNew,
   onOpenExample,
   onImport,
@@ -140,8 +153,16 @@ export function Toolbar({
                   />
                 </div>
                 <MenuDivider />
-                <MenuItem onClick={store.resetLayout} disabled={!state.graph?.nodes.length}>
-                  Reset layout
+                {state.graph && state.graph.nodes.length > 0 && direction && (
+                  <>
+                    <MenuHeading>Direction</MenuHeading>
+                    <div className="px-2 pb-1.5">
+                      <Choice label="Direction" options={DIRECTIONS} value={direction} onChange={onArrange} />
+                    </div>
+                  </>
+                )}
+                <MenuItem onClick={() => onArrange()} disabled={!state.graph?.nodes.length}>
+                  Tidy up
                 </MenuItem>
               </Menu>
             </>

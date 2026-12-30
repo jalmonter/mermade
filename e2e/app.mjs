@@ -840,6 +840,166 @@ if (which === 'drag') {
   ok('dragging updates the code', (await text()) !== t0 && (await err.count()) === 0);
   await tab('Mermaid');
   ok('back to Mermaid', (await text()).startsWith('flowchart LR'));
+} else if (which === 'arrange') {
+  const btn = (n) => p.getByRole('button', { name: n, exact: true });
+  const text = () => p.locator('.cm-content').innerText();
+  const layout = () =>
+    p.evaluate(() => JSON.parse(localStorage.getItem(`mermade:diagram:${localStorage.getItem('mermade:current')}`)).layout);
+  /** Where a card is in the diagram. */
+  const box = async (id) =>
+    p.$eval(`.react-flow__node[data-id="${id}"]`, (n) => {
+      const { m41: x, m42: y } = new DOMMatrix(n.style.transform);
+      return { x, y, w: n.offsetWidth, h: n.offsetHeight, cx: x + n.offsetWidth / 2, cy: y + n.offsetHeight / 2 };
+    });
+  const zoom = () => p.$eval('.react-flow__viewport', (v) => new DOMMatrix(v.style.transform).a);
+  const view = () => p.locator('.react-flow__viewport').getAttribute('style');
+  /** Drags so that a card's top left corner would end up here, without snapping. Holds until `drop`. */
+  const hold = async (id, x, y) => {
+    const [from, z, r] = [await box(id), await zoom(), await p.locator(`.react-flow__node[data-id="${id}"]`).boundingBox()];
+    const start = [r.x + r.width / 2, r.y + r.height / 2];
+    await p.mouse.move(...start);
+    await p.mouse.down();
+    // People start slowly. React Flow measures from the first movement.
+    await p.mouse.move(start[0] + 1, start[1] + 1);
+    await p.mouse.move(start[0] + (x - from.x) * z, start[1] + (y - from.y) * z, { steps: 8 });
+    await p.waitForTimeout(100);
+  };
+  const drop = async () => {
+    await p.mouse.up();
+    await p.waitForTimeout(100);
+  };
+  const lines = () => p.locator('[data-testid=guides] path').evaluateAll((all) => all.map((l) => l.getAttribute('d')));
+  const pick = async (...ids) => {
+    await p.keyboard.press('Escape');
+    for (const id of ids)
+      await p.locator(`.react-flow__node[data-id="${id}"]`).click({ modifiers: id === ids[0] ? [] : ['Meta'] });
+  };
+  await src('flowchart LR\n  a["A"] --> b["A much longer title"]\n  b --> c["C"]\n  c --> d["D"]');
+  const start = { c: await box('c'), b: await box('b') };
+
+  // Guides
+  const { c: A, b: B } = start;
+  await hold('b', A.cx - B.w / 2 + 3, A.y + 200);
+  let [now, seen] = [await box('b'), await lines()];
+  ok('a dragged card is pulled in line with another', Math.abs(now.cx - A.cx) < 0.5, [now, A]);
+  ok('and a line shows it', seen.length === 1 && seen[0].startsWith(`M${A.cx} `), seen);
+  await shot('arrange-guide');
+  await drop();
+  ok('the line goes away', (await lines()).length === 0);
+  await hold('b', A.x + 2, A.y + 200);
+  now = await box('b');
+  seen = await lines();
+  ok('left sides line up too', Math.abs(now.x - A.x) < 0.5 && seen.some((l) => l.startsWith(`M${A.x} `)), [now, A, seen]);
+  await drop();
+  await p.keyboard.press('ArrowDown');
+  await p.waitForTimeout(100);
+  ok('an arrow key moves a card off the grid only one way', (await box('b')).x === now.x && (await box('b')).y > now.y, now);
+
+  // Several cards keep their places relative to each other, even off the grid.
+  const apart = (one, two) => [two.x - one.x, two.y - one.y].join();
+  const between = apart(await box('a'), await box('b'));
+  await pick('a', 'b');
+  await hold('a', A.x + 150, A.y + 333);
+  await drop();
+  ok('cards that are lined up stay that way when dragged', apart(await box('a'), await box('b')) === between, between);
+
+  // Align and distribute
+  await pick('a', 'b', 'c');
+  const bar = p.getByRole('toolbar', { name: 'Arrange cards' });
+  const act = (name) => bar.getByRole('button', { name, exact: true }).click();
+  await shot('arrange-bar');
+  await act('Align bottom');
+  let all = await Promise.all(['a', 'b', 'c'].map(box));
+  ok('sides can be aligned', new Set(all.map((r) => r.y + r.h)).size === 1, all);
+  await act('Align centers in a column');
+  all = await Promise.all(['a', 'b', 'c'].map(box));
+  ok('and centers', new Set(all.map((r) => r.cx)).size === 1, all);
+  await btn('Undo').click();
+  await btn('Undo').click();
+  await act('Space evenly down');
+  all = (await Promise.all(['a', 'b', 'c'].map(box))).sort((x, y) => x.cy - y.cy);
+  const gaps = [all[1].y - all[0].y - all[0].h, all[2].y - all[1].y - all[1].h];
+  ok('and the space between', Math.abs(gaps[0] - gaps[1]) <= 1, gaps);
+
+  // Tidying some cards: shown first, then kept.
+  await p.waitForTimeout(500);
+  const [before, d, saved, viewBefore] = [await pos(), await box('d'), JSON.stringify((await layout()).nodes), await view()];
+  await act('Tidy up these cards');
+  await p.waitForTimeout(600);
+  await shot('arrange-preview');
+  ok('tidying shows a new arrangement', !same(before, await pos()));
+  const [canvas, shown] = [
+    await p.locator('.react-flow').boundingBox(),
+    await p.$$eval('.react-flow__node', (ns) => ns.map((n) => n.getBoundingClientRect().toJSON())),
+  ];
+  ok(
+    'all of it',
+    shown.every((r) => r.left >= canvas.x && r.right <= canvas.x + canvas.width && r.bottom <= canvas.y + canvas.height),
+    [canvas, shown],
+  );
+  ok('that is not saved yet', JSON.stringify((await layout()).nodes) === saved);
+  ok('without the toolbox in the way', (await p.getByText('Drag a card here').count()) + (await bar.count()) === 0);
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(100);
+  ok('Escape goes back', same(before, await pos()) && (await view()) === viewBefore, [viewBefore, await view()]);
+  ok('with the same cards selected', (await p.locator('.react-flow__node.selected').count()) === 3);
+  await act('Tidy up these cards');
+  await p.waitForTimeout(100);
+  const proposed = await pos();
+  await p.keyboard.press('Enter');
+  await p.waitForTimeout(100);
+  ok('Enter keeps it', same(proposed, await pos()) && (await btn('Keep').count()) === 0);
+  ok('other cards stay', (await box('d')).x === d.x && (await box('d')).y === d.y);
+  await btn('Undo').click();
+  ok('one undo step', same(before, await pos()));
+
+  // Direction
+  const viewKept = await view();
+  const arrange = p.locator('summary', { hasText: 'Arrange' });
+  await arrange.click();
+  await p.getByRole('group', { name: 'Direction' }).getByRole('button', { name: 'Down' }).click();
+  await p.waitForTimeout(400);
+  all = await Promise.all(['a', 'b', 'c', 'd'].map(box));
+  ok('the diagram turns', new Set(all.map((r) => r.cx)).size === 1 && all[0].y < all[3].y, all);
+  ok('but the text waits', (await text()).startsWith('flowchart LR'));
+  await shot('arrange-direction');
+  await btn('Cancel').click();
+  await p.waitForTimeout(100);
+  ok('Cancel goes back', same(before, await pos()) && (await view()) === viewKept, [viewKept, await view()]);
+  await arrange.click();
+  await p.getByRole('group', { name: 'Direction' }).getByRole('button', { name: 'Down' }).click();
+  await btn('Keep').click();
+  await p.waitForTimeout(200);
+  ok('keeping it changes the text', (await text()).startsWith('flowchart TB'), await text());
+  await btn('Undo').click();
+  await p.waitForTimeout(200);
+  ok('undone together', (await text()).startsWith('flowchart LR') && same(before, await pos()), await text());
+
+  // A change elsewhere wins over an arrangement that was not kept.
+  await arrange.click();
+  await btn('Tidy up').click();
+  await src('flowchart LR\n  a["Changed"] --> b');
+  ok('editing the text drops the preview', (await btn('Keep').count()) === 0);
+
+  // Groups
+  await src('flowchart LR\n  subgraph g["G"]\n    e["E"] --> f["F"]\n  end\n  h["H"]');
+  await p.locator('.react-flow__controls-fitview').click();
+  // Out from under the toolbox.
+  for (let i = 0; i < 3; i++) await p.locator('.react-flow__controls-zoomout').click();
+  await p.waitForTimeout(300);
+  const [C, inside] = [await box('h'), apart(await box('e'), await box('f'))];
+  const g = await box('subgraph:g');
+  const handle = await p.locator('.react-flow__node-container').getByText('G', { exact: true }).boundingBox();
+  const z = await zoom();
+  await p.mouse.move(handle.x + 5, handle.y + 5);
+  await p.mouse.down();
+  await p.mouse.move(handle.x + 6, handle.y + 6);
+  await p.mouse.move(handle.x + 5 + (C.cx - g.cx + 2) * z, handle.y + 5 + 20 * z, { steps: 8 });
+  await p.waitForTimeout(100);
+  const moved = await box('subgraph:g');
+  ok('groups line up as well', Math.abs(moved.cx - C.cx) < 0.5 && (await lines()).length > 0, [moved, C, await lines()]);
+  await drop();
+  ok('with their cards', apart(await box('e'), await box('f')) === inside);
 } else if (which === 'look') {
   const css = (sel, k) => p.$eval(sel, (n, k) => getComputedStyle(n)[k], k),
     card = (id) => `[data-id=${id}] [data-style]`,
@@ -1197,15 +1357,16 @@ if (which === 'drag') {
   await exp('Layout (.layout.json)', 'l.layout.json');
   ok('mmd is the source', readFileSync(`${out}/s.mmd`, 'utf8') === s0);
   await p.locator('summary', { hasText: 'Arrange' }).click();
-  await btn('Reset layout').click();
+  await btn('Tidy up').click();
   ok('menu closes after a choice', (await p.locator('details[open]').count()) === 0);
+  await btn('Keep').click();
   await p.waitForTimeout(300);
   const p1 = await pos();
-  ok('reset rearranges', p1.stock !== p0.stock);
-  await shot('reset');
+  ok('tidying up rearranges', p1.stock !== p0.stock);
+  await shot('tidy');
   await btn('Undo').click();
   await p.waitForTimeout(200);
-  ok('reset undone', JSON.stringify(await pos()) === JSON.stringify(p0));
+  ok('tidying up undone', JSON.stringify(await pos()) === JSON.stringify(p0));
   await src('flowchart LR\n other --> new_order');
   const p2 = await pos(),
     s2 = await text();

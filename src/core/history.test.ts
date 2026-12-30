@@ -111,14 +111,18 @@ describe('undo and redo', () => {
   });
 });
 
-describe('reset layout', () => {
+describe('tidying the whole diagram', () => {
   it('re-runs auto-layout, keeps sizes and props, and can be undone', () => {
     const store = new WorkspaceStore(sampleWorkspace());
     store.setSizes(
       store.getState().graph!.nodes.map((n) => [n.id, sampleWorkspace().layout.nodes.get(n.id)!.size as typeof SIZE]),
     );
     const before = content(store);
-    store.resetLayout();
+    const arrangement = store.arrange({});
+    if ('problem' in arrangement) throw new Error(arrangement.problem);
+    // Nothing changes until it is kept.
+    expect(content(store)).toEqual(before);
+    store.keepArrangement(arrangement);
     const { layout } = store.getState();
     expect(layout.edges.size).toBe(0);
     for (const [id, n] of before.nodes) {
