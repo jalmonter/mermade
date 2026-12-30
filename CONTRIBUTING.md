@@ -69,6 +69,7 @@ flowchart LR
   %% @saved->store#0 right>bottom
   %% @canvas->edits#0 top>right
   %% @edits->text#0 left>top
+  %% mermade end
 ```
 
 A diagram's layout is saved in comments at the end of its Mermaid block, which `src/core/embed.ts` reads and writes. Moving a

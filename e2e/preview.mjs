@@ -7,7 +7,7 @@ import { openVsCode } from './vscodeWindow.mjs';
 const D = tempFolder('preview');
 const dir = join(D, 'repo');
 const { mermaid } = await loadSample();
-const layout = (x) => `\n  %% mermade layout 1\n  %% @new_order ${x},300`;
+const layout = (x) => `\n  %% mermade layout 1\n  %% @new_order ${x},300\n  %% mermade end`;
 const block = (text) => `\`\`\`mermaid\n${text.trimEnd()}\n\`\`\`\n`;
 makeRepository(dir, {
   'README.md': [
@@ -15,7 +15,7 @@ makeRepository(dir, {
     block(mermaid + layout(0)),
     '| a | b |\n|---|---|\n| 1 | 2 |\n',
     block('flowchart LR\n  plain --> drawing'),
-    block('flowchart LR\n  x --> y\n\n  %% mermade layout 1\n  %% @x nonsense'),
+    block('flowchart LR\n  x --> y\n\n  %% mermade layout 1\n  %% @x nonsense\n  %% mermade end'),
     block('sequenceDiagram\n  A->>B: hi'),
     'The end\n',
   ].join('\n'),

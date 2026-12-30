@@ -6,6 +6,7 @@
  *     %% style teal base=pillCard fill=#008080
  *     %% @card 216,152 208x80 icon=star
  *     %% @card->other#0 right>left+16 label=0,-18
+ *     %% mermade end
  *
  * Only text goes in and out of this file. `workspace.ts` checks what it means.
  */
@@ -16,22 +17,26 @@ const CURRENT = 1;
 
 type Raw = Record<string, unknown>;
 
-const HEADER = /^[ \t]*%%[ \t]*mermade layout \d/;
+const START = /^[ \t]*%%[ \t]*mermade layout \d/;
+const END = /^[ \t]*%%[ \t]*mermade end[ \t]*\r?$/;
 const ENTRY = /^[ \t]*%%[ \t]*(?:@|(?:light|dark|style [\w-]+) [\w-]+=)/;
 
-/** Separates a diagram from its layout. Never fails, because the layout isn't read yet. */
+/**
+ * Separates a diagram from its layout. Never fails, because the layout isn't read yet. Comments and Mermaid
+ * that ended up between the layout's lines stay in the diagram, and nothing outside its first and last line counts.
+ */
 export function splitBlock(text: string): { source: string; layout?: string } {
-  if (!text.split('\n').some((line) => HEADER.test(line))) return { source: text };
   const kept: string[] = [];
   const layout: string[] = [];
   let isInside = false;
   for (const line of text.split('\n')) {
-    isInside = HEADER.test(line) || (isInside && ENTRY.test(line));
-    if (isInside && layout.length === 0) while (kept.at(-1)?.trim() === '') kept.pop();
-    (isInside ? layout : kept).push(line);
+    const isMarker = START.test(line) || END.test(line);
+    if (isMarker) isInside = START.test(line);
+    if (isMarker || (isInside && ENTRY.test(line))) layout.push(line);
+    else if (!isInside || line.trim()) kept.push(line);
   }
-  while (kept.at(-1)?.trim() === '') kept.pop();
-  return { source: kept.join('\n'), layout: layout.join('\n') };
+  if (layout.length === 0) return { source: text };
+  return { source: kept.join('\n').trimEnd(), layout: layout.join('\n') };
 }
 
 export function joinBlock(source: string, layout: string): string {
@@ -73,21 +78,25 @@ export function encodeLayout({ grid, theme, colors, styles, nodes, edges }: Raw)
     // Only arrows with a name of their own need the second @, as in Mermaid.
     if (rest) lines.push(`@${PLAIN_EDGE.test(id) ? id : `${PLAIN_NODE.test(id) ? id : quote(id)}@`}${rest}`);
   }
+  lines.push('mermade end');
   return lines.map((line) => `  %% ${line}`).join('\n');
 }
 
 /** Returns plain data that hasn't been checked. Throws an Error with a readable message if a line can't be read. */
 export function decodeLayout(text: string): Raw {
-  const [header, ...lines] = text.split('\n').map((line) => line.replace(/^[ \t]*%%[ \t]*/, '').trimEnd());
-  const [, version, settings] = /^mermade layout (\d+)(.*)$/.exec(header) ?? [];
-  if (!version) throw new Error(`it can't start with "${header}"`);
+  const all = text.split('\n');
+  // Guessing where a layout starts or ends could take someone's own comments, or lose the place of cards.
+  if (!START.test(all[0])) throw new Error('its first line, which starts with "%% mermade layout", is missing');
+  if (all.filter((line) => START.test(line)).length > 1) throw new Error('there are two of them in this diagram');
+  if (!END.test(all.at(-1)!)) throw new Error('its last line, "%% mermade end", is missing');
+  const [header, ...lines] = all.slice(0, -1).map((line) => line.replace(/^[ \t]*%%[ \t]*/, '').trimEnd());
+  const [, version, settings] = /^mermade layout (\d+)(.*)$/.exec(header)!;
   if (!HOLDS[Number(version)]) throw new Error('it was saved by a newer version of Mermade');
   const colors: [string, Raw][] = [];
   const styles: [string, Raw][] = [];
   const nodes: [string, Raw][] = [];
   const edges: [string, Raw][] = [];
   for (const line of lines) {
-    if (HEADER.test(`%% ${line}`)) throw new Error('there are two of them in this diagram');
     const [first = '', ...rest] = tokens(line);
     const id = ID.exec(first);
     if (id) {

@@ -14,7 +14,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(root, { recursive: true }));
 
-const LAYOUT = '\n  %% mermade layout 1\n  %% @a 10,20\n';
+const LAYOUT = '\n  %% mermade layout 1\n  %% @a 10,20\n  %% mermade end\n';
 const FLOW = 'flowchart LR\n  a["<b> & \\"c\\""] --> b\n' + LAYOUT;
 
 function render(content: string, { info = 'mermaid', scheme = 'file' } = {}) {
@@ -61,7 +61,7 @@ test('leaves everything else to the preview', () => {
 
 test('says why a diagram with a saved layout is drawn the usual way', () => {
   expect(render(`flowchart LR\n  a -->\n${LAYOUT}`)).toMatch(/^ORIGINAL.*line 2/);
-  const html = render(`flowchart LR\n  a --> b\n${LAYOUT}  %% @b <oops>\n`);
+  const html = render(`flowchart LR\n  a --> b\n${LAYOUT.replace('10,20', '<oops>')}`);
   expect(html).toMatch(/^ORIGINAL.*The saved layout: .*can't be read/);
   expect(html).not.toContain('<oops>');
 });

@@ -29,7 +29,8 @@ describe('the lines of a layout', () => {
         %% @payment->parcel#0 right>bottom-120 label=0,-18
         %% @payment->invoice#0 bottom>left label=0,-18
         %% @parcel->stock#0 +16>
-        %% @stock->delivery#0 >+16"
+        %% @stock->delivery#0 >+16
+        %% mermade end"
     `);
   });
 
@@ -41,7 +42,8 @@ describe('the lines of a layout', () => {
   %% @a -4,16.5 160x icon=star slots=solid,dashed:2.2
   %% @b x80
   %% @a->b#0 right-8>left+16 label=0,-18 type=smoothstep
-  %% @mine@ >top`);
+  %% @mine@ >top
+  %% mermade end`);
     expect(layout).toMatchObject({ grid: 8, theme: 'ember', colors: { dark: { canvas: 'page', arrow: '#ff0000' } } });
     expect(Object.fromEntries(layout.styles!)).toEqual({ teal: { base: 'pillCard', fill: '#008080', radius: 3 } });
     expect(Object.fromEntries(layout.nodes)).toEqual({
@@ -99,33 +101,55 @@ describe('the lines of a layout', () => {
   });
 
   it.each([
-    ['%% mermade layout 2', /newer version/],
-    ['%% mermade layout 1\n%% @a 1,2,3', /"@a 1,2,3" can't be read/],
-    ['%% mermade layout 1\n%% @a icon="x', /can't be read/],
-    ['%% mermade layout 1\n%% @a->b#0 up>left', /can't be read/],
-    ['%% mermade layout 1\n%% @a 1,2\n%% @a 3,4', /"a" is in it twice/],
-    ['%% mermade layout 1\n%% @a 1,2\n\n%% mermade layout 1', /two of them/],
-    ['%% mermade layout 1 grid=0', /grid must be between/],
-    ['%% mermade layout 1\n%% light canvas=red', /hex color/],
+    ['%% mermade layout 2\n%% mermade end', /newer version/],
+    ['%% mermade layout 1\n%% @a 1,2,3\n%% mermade end', /"@a 1,2,3" can't be read/],
+    ['%% mermade layout 1\n%% @a icon="x\n%% mermade end', /can't be read/],
+    ['%% mermade layout 1\n%% @a->b#0 up>left\n%% mermade end', /can't be read/],
+    ['%% mermade layout 1\n%% @a 1,2\n%% @a 3,4\n%% mermade end', /"a" is in it twice/],
+    ['%% mermade layout 1\n%% mermade end\n\n%% mermade layout 1\n%% mermade end', /two of them/],
+    ['%% mermade layout 1\n%% @a 1,2', /its last line, "%% mermade end", is missing/],
+    ['%% @a 1,2\n%% mermade end', /its first line, .* is missing/],
+    ['%% mermade layout 1 grid=0\n%% mermade end', /grid must be between/],
+    ['%% mermade layout 1\n%% light canvas=red\n%% mermade end', /hex color/],
   ])('are refused if they are wrong: %j', (lines, message) => {
     expect(() => read(lines)).toThrow(message);
     expect(() => read(lines)).toThrow(/^The saved layout: /);
   });
 });
 
-describe('splitBlock', () => {
-  it('leaves every other comment, and text after the layout, in the diagram', () => {
-    const text = `%% mermade layout is a comment\n${FLOW}\n\n  %% mermade layout 1\n  %% @a 1,2\n  %% style guide\n  b --> c`;
-    expect(splitBlock(text)).toEqual({
-      source: `%% mermade layout is a comment\n${FLOW}\n  %% style guide\n  b --> c`,
-      layout: '  %% mermade layout 1\n  %% @a 1,2',
-    });
-    expect(splitBlock(FLOW)).toEqual({ source: FLOW });
+describe('comments and code around a layout', () => {
+  const START = '  %% mermade layout 1\n  %% @a 1,2\n';
+  const END = '  %% @b 3,4\n  %% mermade end';
+  const LAYOUT = START + END;
+
+  it.each([
+    ['nothing', `${FLOW}\n\n${LAYOUT}\n`, FLOW],
+    ['a blank line inside', `${FLOW}\n\n${START}\n${END}`, FLOW],
+    ['a note inside', `${FLOW}\n\n${START}  %% my note\n${END}`, `${FLOW}\n\n  %% my note`],
+    ['Mermaid inside', `${FLOW}\n${START}  b --> c\n${END}`, `${FLOW}\n  b --> c`],
+    ['Mermaid after it', `${FLOW}\n${LAYOUT}\n  b --> c`, `${FLOW}\n  b --> c`],
+    // These look like lines of a layout.
+    ['a mention after it', `${FLOW}\n${LAYOUT}\n  %% @someone check this`, `${FLOW}\n  %% @someone check this`],
+    ['a mention before it', `${FLOW}\n  %% @someone 1,2\n${LAYOUT}`, `${FLOW}\n  %% @someone 1,2`],
+    ['words about it', `%% mermade layout is nice\n${FLOW}\n${LAYOUT}`, `%% mermade layout is nice\n${FLOW}`],
+  ])('keeps both apart: %s', (_, text, source) => {
+    const { mermaid, layout } = readBlock(text);
+    expect(mermaid).toBe(source);
+    expect([...layout.nodes.keys()]).toEqual(['a', 'b']);
+    // Saving puts the layout back in one piece, and keeps everything else.
+    const saved = writeBlock({ mermaid, layout });
+    expect(saved).toBe(`${source}\n\n${LAYOUT}`);
+    expect(readBlock(saved).mermaid).toBe(source);
+  });
+
+  it('leaves text without a layout alone', () => {
+    const text = `${FLOW}\n  %% @a 1,2\n\n`;
+    expect(splitBlock(text)).toEqual({ source: text });
   });
 });
 
 describe('text with a layout, pasted into the editor', () => {
-  const SAVED = `${FLOW}\n\n  %% mermade layout 1 theme=ocean\n  %% @a 100,200\n`;
+  const SAVED = `${FLOW}\n\n  %% mermade layout 1 theme=ocean\n  %% @a 100,200\n  %% mermade end\n`;
   const open = () => new WorkspaceStore({ mermaid: 'flowchart LR\n  a --> c', layout: newLayout() });
   const a = (store: WorkspaceStore) => store.getState().layout.nodes.get('a')?.position;
 

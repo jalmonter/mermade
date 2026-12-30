@@ -47,6 +47,7 @@ flowchart LR
   %% @arranged 856,248 224x80 icon=star
   %% @editor->doc#0 top>left
   %% @editor->saved#0 bottom>left
+  %% mermade end
 ```
 
 GitHub draws this one as plain Mermaid. The picture at the top is the same block, drawn by Mermade.
@@ -71,6 +72,7 @@ flowchart LR
   %% mermade layout 1
   %% @a 0,16 160x80 icon=user
   %% @b 256,16 160x80
+  %% mermade end
 ```
 ````
 

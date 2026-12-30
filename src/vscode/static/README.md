@@ -52,11 +52,15 @@ flowchart LR
   %% mermade layout 1
   %% @a 0,16 160x80 icon=user
   %% @b 256,16 160x80
+  %% mermade end
 ```
 ````
 
 There is one line for each card, and one for each arrow you changed. The layout goes wherever the block goes, so you can copy
 a diagram to another file. The editor hides these lines from the diagram's text.
+
+Mermade only looks between `%% mermade layout` and `%% mermade end`, so your own comments are safe anywhere else. If you
+leave one between those lines, saving moves it above them.
 
 Colors and styles that you use for all diagrams are saved in `.mermade/styles.json`, at the top of the repository or next to
 the Markdown file outside one. Commit that file too.

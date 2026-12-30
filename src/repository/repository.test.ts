@@ -10,7 +10,7 @@ vi.setConfig({ testTimeout: 20_000 });
 
 const FLOW = 'flowchart LR\n  a --> b';
 const DOC = `# Chat Flow!\n\n\`\`\`mermaid\n${FLOW}\n\`\`\`\n\nEnd\n`;
-const SAVED = `${FLOW}\n\n  %% mermade layout 1\n  %% @a 0,16`;
+const SAVED = `${FLOW}\n\n  %% mermade layout 1\n  %% @a 0,16\n  %% mermade end`;
 
 let root: string;
 let repo: Repository;
@@ -62,7 +62,7 @@ describe('Repository', () => {
 
   it.each([
     ['a changed diagram', () => writeFileSync(path('README.md'), DOC.replace('a --> b', 'a --> c')), {}, /was changed in README/],
-    ['an invalid layout', () => {}, { block: `${SAVED}\n  %% @b 1,2,3` }, /can't be read/],
+    ['an invalid layout', () => {}, { block: SAVED.replace('0,16', '1,2,3') }, /can't be read/],
     ['a layout from the future', () => {}, { block: SAVED.replace('layout 1', 'layout 99') }, /newer version/],
     ['a code fence', () => {}, { block: `${SAVED}\n\`\`\`` }, /code fence/],
     ['an unlisted file', () => {}, { file: '../README.md' }, /isn't a Markdown file in this/],
