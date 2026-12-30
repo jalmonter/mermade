@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readCard } from './cardText';
+import { partsAsText, readCard } from './cardText';
 import { importFile } from './files';
 import { openLayout, saveLayout } from './testing';
 import { WorkspaceStore } from './store';
@@ -67,6 +67,23 @@ describe('text in brackets', () => {
     store.undo();
     expect(source(store)).toBe(before);
     expect(card(store).slots).toHaveLength(2);
+  });
+});
+
+describe('keeping brackets as text', () => {
+  it.each([
+    ['T<br/>[optional]', 'pillCard', 'T<br/>(optional)'],
+    ['T<br/>S<br/>[One] [Two]', 'slotCard', 'T<br/>S<br/>(One) (Two)'],
+  ])('writes %s on a %s as ordinary text', (before, style, after) => {
+    const store = open(`flowchart LR\n a["${before}"]`);
+    store.setNodeStyle('a', style);
+    // Choosing a style never changes the text itself.
+    expect(source(store)).toBe(`flowchart LR\n a["${before}"]:::${style}`);
+    expect(store.setCardText('a', partsAsText(card(store)))).toBeUndefined();
+    expect(source(store)).toBe(`flowchart LR\n a["${after}"]:::${style}`);
+    expect(card(store)).toMatchObject({ pill: '', slots: [] });
+    store.undo();
+    expect(source(store)).toContain(before);
   });
 });
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- When choosing Pill card or Slot card turns text in square brackets into a pill or slots, you can keep it as text.
+
 ## 0.2.0
 
 - Layouts are now saved inside the Mermaid block, as comments, so a diagram and its layout stay together when you copy or

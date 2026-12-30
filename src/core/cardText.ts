@@ -41,6 +41,17 @@ export function readCard(node: GraphNode, layout: Styling & Pick<Layout, 'nodes'
   };
 }
 
+/** The text in the card's pill or slots. */
+export const partNames = ({ pill, slots }: CardText): string[] => (pill ? [pill] : slots.map((slot) => slot.label));
+
+/** The same card with its pill or slots as ordinary text. In round brackets, because square ones would turn it back. */
+export function partsAsText(card: CardText): CardText {
+  const text = partNames(card)
+    .map((name) => `(${name})`)
+    .join(' ');
+  return { title: card.title, subtitle: [card.subtitle, text].filter(Boolean).join('\n'), pill: '', slots: [] };
+}
+
 /** Everything after the title, as written in the label. */
 export function labelSubtitle({ subtitle, pill, slots }: CardText, brackets?: Brackets): string {
   const parts = brackets === 'slots' ? slots.map((s) => s.label) : brackets === 'pill' && pill.trim() ? [pill] : [];

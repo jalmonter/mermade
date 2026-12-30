@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { readCard, type CardText } from '../core/cardText';
+import { partNames, partsAsText, readCard, type CardText } from '../core/cardText';
 import { nodesInGroup } from '../core/groups';
 import type { GraphEdge, GraphNode, GraphSubgraph } from '../core/parse';
 import type { Shape } from '../core/shapes';
@@ -135,6 +135,17 @@ function NodeFields({
   const locked = isStyleLocked(state.graph!, node.id, styles);
   const readOnly = hasErrors || !node.origin;
   const setText = (change: Partial<CardText>) => setRefusal(store.setCardText(node.id, change));
+  const parts = partNames(card);
+  /** The source right after a new style turned text into a pill or slots, which may not be what was wanted. */
+  const [turnedIn, setTurnedIn] = useState<string>();
+  const setStyle = (next: string) => {
+    const problem = store.setNodeStyle(node.id, next || undefined);
+    setRefusal(problem);
+    const now = store.getState();
+    const changed = now.graph?.nodes.find((n) => n.id === node.id);
+    const hasTurned = !problem && parts.length === 0 && changed && partNames(readCard(changed, now.layout)).length > 0;
+    setTurnedIn(hasTurned ? now.source : undefined);
+  };
   return (
     <>
       <SelectField
@@ -146,7 +157,7 @@ function NodeFields({
           ...custom.map((name) => [name, name] as const),
         ]}
         disabled={hasErrors || locked}
-        onChange={(next) => setRefusal(store.setNodeStyle(node.id, next || undefined))}
+        onChange={setStyle}
       />
       <SelectField
         label="Group"
@@ -166,6 +177,17 @@ function NodeFields({
           } else setRefusal(store.moveToGroup(ids, next === NO_GROUP ? undefined : next.slice('in:'.length)));
         }}
       />
+      {turnedIn === state.source && parts.length > 0 && (
+        <div role="status" className="col-span-2 flex items-center gap-3 text-xs text-muted">
+          <p className="min-w-0 flex-1 wrap-break-word">
+            {parts.map((name) => `[${name}]`).join(' ')}{' '}
+            {card.brackets === 'pill' ? 'is now a pill' : parts.length === 1 ? 'is now a slot' : 'are now slots'}.
+          </p>
+          <button type="button" className={BUTTON} disabled={readOnly} onClick={() => setText(partsAsText(card))}>
+            Keep as text
+          </button>
+        </div>
+      )}
       {!style && (
         <SelectField
           label="Shape"

@@ -1347,6 +1347,37 @@ if (which === 'drag') {
   await inspector.getByLabel('Style', { exact: true }).selectOption('');
   await p.waitForTimeout(300);
   ok('and can be taken off again', (await card('check').getAttribute('data-shape')) === 'diamond');
+
+  // Square brackets are ordinary text until the card becomes a pill card or slot card.
+  await src('flowchart LR\n  mail["Send email<br/>[optional]"] --> pick["Pick<br/>[A] [B]"]');
+  await placed();
+  const choose = async (id, name) => {
+    await p.click(`[data-id=${id}]`);
+    await inspector.getByLabel('Style', { exact: true }).selectOption(name);
+    await p.waitForTimeout(300);
+  };
+  const note = inspector.getByRole('status');
+  await choose('mail', 'mainCard');
+  ok('no note while brackets stay text', (await note.count()) === 0);
+  await choose('mail', 'pillCard');
+  ok(
+    'says that text became a pill',
+    (await note.textContent()).includes('[optional] is now a pill.'),
+    await inspector.innerText(),
+  );
+  await shot('keep-as-text');
+  await p.getByRole('button', { name: 'Undo' }).click();
+  await p.waitForTimeout(300);
+  ok('until that is undone', (await note.count()) === 0);
+  await choose('pick', 'slotCard');
+  ok('or slots', (await note.textContent()).includes('[A] [B] are now slots.'));
+  await note.getByRole('button', { name: 'Keep as text' }).click();
+  await p.waitForTimeout(300);
+  ok(
+    'which can stay text',
+    (await editorText(p)).includes('pick["Pick<br/>(A) (B)"]:::slotCard') && (await note.count()) === 0,
+    await editorText(p),
+  );
 } else if (which === 'files') {
   const { readFileSync, writeFileSync } = await import('node:fs');
   const btn = (n) => p.getByRole('button', { name: n, exact: true }),
