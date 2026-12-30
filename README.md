@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/jalmonter/mermade/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jalmonter/mermade/actions/workflows/ci.yml)
 [![Browser tests](https://github.com/jalmonter/mermade/actions/workflows/browser-tests.yml/badge.svg?branch=main)](https://github.com/jalmonter/mermade/actions/workflows/browser-tests.yml)
-[![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-blue)](https://github.com/jalmonter/mermade/releases)
+[![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-blue)](https://github.com/jalmonter/mermade/releases)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 Arrange and style the Mermaid flowcharts in your Markdown files, and keep them as plain Mermaid.

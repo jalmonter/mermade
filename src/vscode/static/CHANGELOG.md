@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Layouts are now saved inside the Mermaid block, as comments, so a diagram and its layout stay together when you copy or
   move them. Diagrams don't need a name any more. Mermade no longer reads the files in `.mermade/layouts`, so diagrams saved
