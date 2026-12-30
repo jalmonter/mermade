@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { readCard } from './cardText';
 import { importFile } from './files';
-import { layoutFile, readRepoLayout } from './repo';
+import { openLayout, saveLayout } from './testing';
 import { WorkspaceStore } from './store';
 import { newLayout } from './workspace';
 
 const open = (mermaid: string, nodes: object = {}, version = 2) =>
-  new WorkspaceStore({ mermaid, layout: readRepoLayout('x', JSON.stringify({ version, nodes, edges: {} })) });
+  new WorkspaceStore({ mermaid, layout: openLayout(JSON.stringify({ version, nodes, edges: {} })) });
 const source = (store: WorkspaceStore) => store.getState().source;
 const card = (store: WorkspaceStore, id = 'a') => {
   const { graph, layout } = store.getState();
@@ -86,11 +86,11 @@ describe('files from before version 3', () => {
     expect(store.getState().canUndo).toBe(false);
     expect(store.getState().layout.nodes.get('a')).toEqual({ position: { x: 1, y: 2 }, props: { icon: 'cloud' } });
     expect(card(store, 'b').slots).toEqual(NODES.b.props.slots);
-    const file = layoutFile(store.getState().layout, {});
+    const file = saveLayout(store.getState().layout, {});
     expect(JSON.parse(file).version).toBe(3);
     expect(file).not.toMatch(/Hot|One/);
     // Opening the result changes nothing more.
-    const again = new WorkspaceStore({ mermaid: source(store), layout: readRepoLayout('x', file) });
+    const again = new WorkspaceStore({ mermaid: source(store), layout: openLayout(file) });
     expect(source(again)).toBe(source(store));
     expect(card(again, 'b')).toEqual(card(store, 'b'));
   });

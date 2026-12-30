@@ -21,7 +21,7 @@ const VIEWS: [ViewMode, string][] = [
 export type ExportFormat = 'workspace' | 'mermaid' | 'layout' | 'png' | 'svg';
 const EXPORTS: [ExportFormat, string][] = [
   ['workspace', 'Workspace (.mermade.json)'],
-  ['mermaid', 'Mermaid source (.mmd)'],
+  ['mermaid', 'Mermaid with layout (.mmd)'],
   ['layout', 'Layout (.layout.json)'],
   ['png', 'PNG image'],
   ['svg', 'SVG image'],

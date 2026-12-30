@@ -5,6 +5,7 @@ import type { Arrangement } from '../core/arrange';
 import { importFile } from '../core/files';
 import { starterWorkspace } from '../core/starter';
 import type { Direction, SourceError } from '../core/parse';
+import { writeBlock } from '../core/repo';
 import type { WorkspaceState, WorkspaceStore } from '../core/store';
 import { newLayout, serializeLayout, serializeWorkspace } from '../core/workspace';
 import { Canvas, type Selection } from './Canvas';
@@ -177,7 +178,7 @@ export function App({ store, loadProblem, repositoryBar }: AppProps) {
     try {
       if (format === 'workspace') download('diagram.mermade.json', serializeWorkspace(workspace), 'application/json');
       else if (format === 'layout') download('diagram.layout.json', serializeLayout(state.layout), 'application/json');
-      else if (format === 'mermaid') download('diagram.mmd', state.source);
+      else if (format === 'mermaid') download('diagram.mmd', writeBlock(workspace));
       else if (view === 'classic') download(`diagram.${format}`, await classicFile(state.source, format));
       else download(`diagram.${format}`, await capture(format));
       setProblem(undefined);

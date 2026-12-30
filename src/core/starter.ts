@@ -5,27 +5,27 @@ export const STARTER = `flowchart LR
   author["You<br/>Write or draw"]:::plainCard
   editor["Mermade<br/>In VS Code or a browser"]:::mainCard
   subgraph repo["Your repository"]
-    doc["README.md<br/>[Mermaid text]"]:::pillCard
-    saved[".mermade/<br/>[Layout] [Styles]"]:::slotCard
+    doc["README.md<br/>[Mermaid text] [Layout]"]:::slotCard
+    saved[".mermade/<br/>[Shared styles]"]:::pillCard
   end
   plain["Without Mermade<br/>Plain Mermaid"]:::plainCard
   arranged["With Mermade<br/>Your layout and style"]:::mainCard
 
   author --> editor
-  editor -- "Text" --> doc
-  editor -- "Layout" --> saved
+  editor -- "Text and layout" --> doc
+  editor -- "Styles" --> saved
   doc --> plain
   doc --> arranged
   saved --> arranged
 `;
 
-/** The same arrangement as in this repository's `.mermade` folder. */
+/** The same arrangement as in the README. */
 export function starterWorkspace(): Workspace {
   const nodes: Record<string, NodeLayout> = {
     author: { position: { x: 0, y: 152 }, size: { width: 160, height: 80 }, props: { icon: 'user' } },
     editor: { position: { x: 216, y: 152 }, size: { width: 208, height: 80 }, props: { icon: 'sparkles' } },
-    doc: { position: { x: 536, y: 48 }, size: { width: 224, height: 96 }, props: { icon: 'document' } },
-    saved: { position: { x: 536, y: 232 }, size: { width: 224, height: 112 }, props: { icon: 'folder' } },
+    doc: { position: { x: 536, y: 40 }, size: { width: 224, height: 112 }, props: { icon: 'document' } },
+    saved: { position: { x: 536, y: 240 }, size: { width: 224, height: 96 }, props: { icon: 'folder' } },
     plain: { position: { x: 856, y: 56 }, size: { width: 224, height: 80 }, props: { icon: 'globe' } },
     arranged: { position: { x: 856, y: 248 }, size: { width: 224, height: 80 }, props: { icon: 'star' } },
   };

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { diagramName, layoutFile, NAME_RULE, readRepoLayout, readSharedStyles, stylesFile, withName } from '../core/repo';
+import { splitBlock } from '../core/embed';
+import { readBlock, readSharedStyles, stylesFile, writeBlock } from '../core/repo';
 import { WorkspaceStore, type WorkspaceState } from '../core/store';
 import { App } from './App';
 import type { DiagramFiles, DiagramRef, OpenedDiagram, SavedDiagram, SaveRequest } from '../repository/api';
@@ -27,9 +28,8 @@ export function DiagramEditor({ diagram, backend, onDraftChange, onShowSource }:
   const load = useCallback(async () => {
     try {
       const files = await backend.open({ file, index });
-      const name = diagramName(files.source) ?? files.suggestedName;
-      const layout = readRepoLayout(name, files.layout, files.styles);
-      setOpened({ files, store: new WorkspaceStore({ mermaid: files.source, layout }, readSharedStyles(files.styles)) });
+      const shared = readSharedStyles(files.styles);
+      setOpened({ files, store: new WorkspaceStore(readBlock(files.block, shared), shared) });
       setProblem(undefined);
     } catch (error) {
       setProblem(messageOf(error));
@@ -48,11 +48,11 @@ export function DiagramEditor({ diagram, backend, onDraftChange, onShowSource }:
   );
 }
 
-/** The files a save would write. Shared styles stay exactly as they were if nothing in them changed. */
-function writeState({ layout, shared = {} }: WorkspaceState, stylesBefore?: string) {
+/** What a save would write. Shared styles stay exactly as they were if nothing in them changed. */
+function writeState({ source, layout, shared = {} }: WorkspaceState, stylesBefore?: string): DiagramFiles {
   const styles = stylesFile(shared);
   const isSame = styles === stylesFile(readSharedStyles(stylesBefore));
-  return { layout: layoutFile(layout, shared), styles: isSame ? stylesBefore : styles };
+  return { block: writeBlock({ mermaid: source, layout }, shared), styles: isSame ? stylesBefore : styles };
 }
 
 interface EditingProps extends Omit<Props, 'diagram'> {
@@ -63,63 +63,43 @@ interface EditingProps extends Omit<Props, 'diagram'> {
 
 function Editing({ files, store, onReload, backend, onDraftChange, onShowSource }: EditingProps) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
-  const [{ index, source: baseSource, layout: baseLayout, styles: baseStyles }, setBase] = useState<
-    DiagramFiles & { index: number }
-  >(files);
-  const base = useMemo(
-    () => ({ source: baseSource, layout: baseLayout, styles: baseStyles }),
-    [baseSource, baseLayout, baseStyles],
-  );
-  const [newName, setNewName] = useState(files.suggestedName);
+  const [{ index, block: baseBlock, styles: baseStyles }, setBase] = useState<DiagramFiles & { index: number }>(files);
+  const base = useMemo(() => ({ block: baseBlock, styles: baseStyles }), [baseBlock, baseStyles]);
+  const hasLayout = splitBlock(baseBlock).layout !== undefined;
   const [problem, setProblem] = useState<string>();
   const [isSaving, setIsSaving] = useState(false);
 
-  const name = diagramName(state.source);
   const written = writeState(state, base.styles);
-  const content = [state.source, written.layout, written.styles].join('\n');
-  // Opening a diagram can place new nodes and tidy its file. That isn't a change the reader made.
+  const content = JSON.stringify(written);
+  // Opening a diagram can place new nodes and tidy its text. That isn't a change the reader made.
   const saved = useRef<{ content: string; isFinal: boolean }>(undefined);
   if (!saved.current?.isFinal && !state.canUndo) saved.current = { content, isFinal: false };
   const isDirty = content !== saved.current?.content;
-  const draft: SaveRequest = {
-    file: files.file,
-    index,
-    source: withName(state.source, NAME_RULE.test(newName.trim()) ? newName.trim() : files.suggestedName),
-    ...written,
-    base,
-  };
+  const draft: SaveRequest = { file: files.file, index, ...written, base };
   const latestDraft = useRef(draft);
   useEffect(() => {
     latestDraft.current = draft;
   });
-  useEffect(() => onDraftChange(isDirty ? latestDraft.current : undefined), [isDirty, content, newName, onDraftChange]);
+  useEffect(() => onDraftChange(isDirty ? latestDraft.current : undefined), [isDirty, content, onDraftChange]);
 
   const save = useCallback(async () => {
     // Fields apply their text when they lose focus.
     const { activeElement: field } = document;
     if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.blur();
     store.parseNow();
-    const { source: current, errors } = store.getState();
-    const chosen = diagramName(current) ?? newName.trim();
-    if (errors.length > 0) return setProblem('Fix the syntax error before saving.');
-    if (!NAME_RULE.test(chosen)) return setProblem('Use lowercase letters, digits, and - for the name, up to 64 characters.');
-    const source = withName(current, chosen).replace(/\s+$/, '');
-    if (source !== current) {
-      store.setSource(source);
-      store.parseNow();
-    }
+    if (store.getState().errors.length > 0) return setProblem('Fix the syntax error before saving.');
     const output = writeState(store.getState(), base.styles);
     setIsSaving(true);
     try {
-      setBase(await backend.save({ file: files.file, index, source, ...output, base }));
-      saved.current = { content: [source, output.layout, output.styles].join('\n'), isFinal: true };
+      setBase(await backend.save({ file: files.file, index, ...output, base }));
+      saved.current = { content: JSON.stringify(output), isFinal: true };
       setProblem(undefined);
     } catch (error) {
       setProblem(messageOf(error));
     } finally {
       setIsSaving(false);
     }
-  }, [store, files, backend, index, base, newName]);
+  }, [store, files, backend, index, base]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -131,7 +111,7 @@ function Editing({ files, store, onReload, backend, onDraftChange, onShowSource 
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [save, isSaving]);
 
-  const status = isSaving ? 'Saving…' : isDirty ? 'Unsaved changes' : base.layout === undefined ? 'No layout yet' : 'Saved';
+  const status = isSaving ? 'Saving…' : isDirty ? 'Unsaved changes' : hasLayout ? 'Saved' : 'No layout yet';
   return (
     <div className="flex h-full flex-col">
       {problem && (
@@ -171,21 +151,15 @@ function Editing({ files, store, onReload, backend, onDraftChange, onShowSource 
                     {files.file}
                   </span>
                 )}
-                <span aria-hidden className="text-muted">
-                  /
-                </span>
-                {name ? (
-                  <span className="truncate font-semibold" title={name}>
-                    {name}
-                  </span>
-                ) : (
-                  <input
-                    aria-label="Diagram name"
-                    title="The layout is saved under this name"
-                    value={newName}
-                    onChange={(event) => setNewName(event.target.value)}
-                    className="h-7 w-40 min-w-20 rounded-md border border-line bg-field px-2 hover:border-line-strong focus-visible:border-link focus-visible:outline-none"
-                  />
+                {files.heading && (
+                  <>
+                    <span aria-hidden className="text-muted">
+                      /
+                    </span>
+                    <span className="truncate font-semibold" title={files.heading}>
+                      {files.heading}
+                    </span>
+                  </>
                 )}
                 <span role="status" className="flex shrink-0 items-center gap-1.5 pl-1 whitespace-nowrap text-muted">
                   {isDirty && !isSaving && <span aria-hidden className="size-1.5 rounded-full bg-accent" />}
@@ -197,7 +171,7 @@ function Editing({ files, store, onReload, backend, onDraftChange, onShowSource 
               <button
                 type="button"
                 className="h-7 cursor-pointer rounded-md bg-accent px-3 text-xs font-medium text-accent-ink hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:cursor-default disabled:bg-hover disabled:text-muted"
-                disabled={isSaving || (!isDirty && base.layout !== undefined)}
+                disabled={isSaving || (!isDirty && hasLayout)}
                 onClick={() => void save()}
               >
                 Save

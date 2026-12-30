@@ -1,4 +1,5 @@
 import { parseFlowchart } from './parse';
+import { readBlock } from './repo';
 import { deserializeLayout, deserializeWorkspace, newLayout, type Layout, type Workspace } from './workspace';
 
 export const IMPORT_TYPES = '.mmd,.mermaid,.json';
@@ -12,12 +13,13 @@ export function importFile(name: string, text: string, current: Workspace): Work
   if (text.length > MAX_FILE_SIZE) throw new Error('This file is too large to be a diagram.');
   const content = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   if (!name.toLowerCase().endsWith('.json')) {
-    const outcome = parseFlowchart(content);
+    const workspace = readBlock(content);
+    const outcome = parseFlowchart(workspace.mermaid);
     if (!outcome.ok) {
       const [{ line, column, message }] = outcome.errors;
       throw new Error(`Line ${line}, column ${column}: ${message}`);
     }
-    return { mermaid: content, layout: newLayout() };
+    return workspace;
   }
 
   let json: unknown;

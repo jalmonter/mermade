@@ -2,8 +2,9 @@ import { addEdge, addNode, freeId, reconnect, remove, type NewNode, type RemoveR
 import { labelSubtitle, moveTextToLabels, propsWithoutText, readCard, type CardText } from './cardText';
 import { addClip, copyCards, readClip, renamed, type Clip } from './copy';
 import { tidy, type Arrangement } from './arrange';
+import { splitBlock } from './embed';
 import { parseFlowchart, type Direction, type Graph, type SourceError } from './parse';
-import { completeStyle, customOnly, sharedFor, type SharedStyles } from './repo';
+import { completeStyle, customOnly, readBlock, sharedFor, type SharedStyles } from './repo';
 import { DEFAULT_GRID, overlaps, snapCenter } from './geometry';
 import { regroup, renameGroup, ungroup, type NewGroup } from './groups';
 import { firstFree, placeNodes } from './place';
@@ -121,6 +122,7 @@ export class WorkspaceStore {
 
   parseNow = (): void => {
     clearTimeout(this.parseTimer);
+    if (!this.takeLayout()) return;
     const outcome = parseFlowchart(this.state.source);
     if (!outcome.ok) {
       this.update({ errors: outcome.errors });
@@ -136,6 +138,27 @@ export class WorkspaceStore {
     });
     this.placeMissing();
   };
+
+  /** Text pasted from a file can bring its layout. Returns false if that can't be read. */
+  private takeLayout(): boolean {
+    const { source: text, layout: current, shared, fitRequest } = this.state;
+    const { source, layout: lines } = splitBlock(text);
+    if (lines === undefined) return true;
+    try {
+      const { layout } = readBlock(text, shared);
+      const { diagramId, viewport } = current;
+      this.deletedNodes.clear();
+      this.deletedEdges.clear();
+      this.update({ source, layout: { ...layout, diagramId, viewport }, fitRequest: fitRequest + 1 });
+      return true;
+    } catch (error) {
+      const from = text.indexOf(lines.split('\n')[0]);
+      const message = error instanceof Error ? error.message : String(error);
+      const line = text.slice(0, from).split('\n').length;
+      this.update({ errors: [{ message, from, to: from, line, column: 1 }] });
+      return false;
+    }
+  }
 
   setSizes = (measured: Iterable<[string, Size]>): void => {
     const { graph, sizes } = this.state;

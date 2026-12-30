@@ -1383,9 +1383,10 @@ if (which === 'drag') {
     [dim('out.png'), dim('out-zoomed.png')],
   );
   ok('workspace', (await exp('Workspace (.mermade.json)', 'w.mermade.json')) === 'diagram.mermade.json');
-  await exp('Mermaid source (.mmd)', 's.mmd');
+  await exp('Mermaid with layout (.mmd)', 's.mmd');
   await exp('Layout (.layout.json)', 'l.layout.json');
-  ok('mmd is the source', readFileSync(`${out}/s.mmd`, 'utf8') === s0);
+  const mmd = readFileSync(`${out}/s.mmd`, 'utf8');
+  ok('mmd is the source with its layout', mmd.startsWith(`${s0.trimEnd()}\n\n  %% mermade layout 1`), mmd);
   await p.locator('summary', { hasText: 'Arrange' }).click();
   await btn('Tidy up').click();
   ok('menu closes after a choice', (await p.locator('details[open]').count()) === 0);
@@ -1425,7 +1426,8 @@ if (which === 'drag') {
   await p.reload();
   await p.waitForTimeout(700);
   ok('import survives reload', JSON.stringify(await pos()) === JSON.stringify(p0));
-  await imp(`${out}/s.mmd`);
+  writeFileSync(`${out}/plain.mmd`, s0);
+  await imp(`${out}/plain.mmd`);
   const p3 = await pos();
   ok(
     'mmd import auto-lays out',
@@ -1435,6 +1437,12 @@ if (which === 'drag') {
     p3,
   );
   ok('no two nodes at one spot', new Set(Object.values(p3)).size === 8, p3);
+  await imp(`${out}/s.mmd`);
+  ok(
+    'mmd import with a layout restores positions, and hides its lines',
+    JSON.stringify(await pos()) === JSON.stringify(p0) && !(await text()).includes('%% mermade'),
+  );
+  await imp(`${out}/plain.mmd`);
   await imp(`${out}/l.layout.json`);
   ok('layout import restores positions', JSON.stringify(await pos()) === JSON.stringify(p0));
   await p.locator('summary', { hasText: 'Arrange' }).click();

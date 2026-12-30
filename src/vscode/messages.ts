@@ -15,11 +15,10 @@ export type PageData = DiagramRef;
 
 /** A diagram in the Markdown preview, with the contents of its files. */
 export interface PreviewDiagram {
-  /** Its saved name, or else its number in the file. */
+  /** Its number in the file. */
   name: string;
-  source: string;
-  /** Missing if it hasn't been saved, so that every card is placed automatically. */
-  layout?: string;
+  /** All the text of the Mermaid block, with its layout if it has one. */
+  block: string;
   styles?: string;
 }
 
@@ -27,5 +26,7 @@ export interface PreviewDiagram {
 export interface PreviewContext {
   webviewSection: 'mermade';
   mermadeFile: string;
-  mermadeSource: string;
+  mermadeBlock: string;
+  /** Position among the flowcharts in the file. */
+  mermadeNumber: number;
 }

@@ -1,41 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import {
-  colorSharing,
-  diagramName,
-  layoutFile,
-  readRepoLayout,
-  readSharedStyles,
-  stylesFile,
-  styleSharing,
-  withName,
-} from './repo';
+import { colorSharing, readBlock, readSharedStyles, writeBlock, stylesFile, styleSharing } from './repo';
 import { VERSION } from './migrations';
 import { sampleWorkspace } from './sample';
 import { WorkspaceStore } from './store';
-import { serializeLayout } from './workspace';
+import { openLayout, saveLayout } from './testing';
 
-describe('diagramName', () => {
-  it.each([
-    ['%% mermade: chat-flow\nflowchart LR\n a-->b', 'chat-flow'],
-    ['flowchart LR\r\n  %%mermade:x1  \r\n a-->b', 'x1'],
-    ['flowchart LR\n a-->b', undefined],
-    ['%% mermade: ../../secret', undefined],
-    ['%% mermade: a/b', undefined],
-    ['%% mermade: Chat', undefined],
-    ['%% mermade: two words', undefined],
-    ['%% mermade:\nflowchart', undefined],
-    ['flowchart LR\n a["%% mermade: no"]', undefined],
-  ])('reads %j', (source, name) => expect(diagramName(source)).toBe(name));
-});
-
-describe('readRepoLayout', () => {
+describe('shared styles', () => {
   const file = (extra: object = {}) => JSON.stringify({ version: 1, nodes: {}, edges: {}, ...extra });
-
-  it("reads a layout exported from the app, without the author's viewport", () => {
-    const { layout } = sampleWorkspace();
-    const read = readRepoLayout('chat', serializeLayout({ ...layout, viewport: { x: 1, y: 2, zoom: 3 } }));
-    expect(read).toEqual({ ...layout, diagramId: 'chat' });
-  });
 
   it('applies shared styles under the diagram’s own', () => {
     const shared = {
@@ -44,7 +15,7 @@ describe('readRepoLayout', () => {
       styles: { teal: { base: 'pillCard', fill: '#008080', radius: 4 }, plainCard: { radius: 2 } },
     };
     const own = file({ colors: { arrow: '#222222' }, styles: { teal: { base: 'pillCard', radius: 9 } } });
-    const layout = readRepoLayout('chat', own, JSON.stringify(shared));
+    const layout = openLayout(own, JSON.stringify(shared));
     expect(layout.colors).toEqual({
       light: { canvas: '#ffffff', arrow: '#222222' },
       dark: { canvas: '#ffffff', arrow: '#222222' },
@@ -56,67 +27,62 @@ describe('readRepoLayout', () => {
   });
 
   it.each([
-    ['{', undefined, /^\.mermade\/layouts\/chat\.json: /],
-    ['[]', undefined, /must contain an object/],
-    [file({ version: 99 }), undefined, /newer version/],
-    [file(), '{"version":1,"colors":{"canvas":"url(x)"}}', /^\.mermade\/styles\.json: .*hex color/],
-    [file(), '{}', /^\.mermade\/styles\.json: .*version/],
-  ])('names the invalid file (%#)', (layout, styles, message) => {
-    expect(() => readRepoLayout('chat', layout, styles)).toThrow(message);
+    ['{', /^\.mermade\/styles\.json: /],
+    ['[]', /must contain an object/],
+    ['{}', /version/],
+    ['{"version":99}', /newer version/],
+    ['{"version":1,"colors":{"canvas":"url(x)"}}', /^\.mermade\/styles\.json: .*hex color/],
+  ])('names the invalid file %s', (styles, message) => {
+    expect(() => readSharedStyles(styles)).toThrow(message);
   });
 });
 
-it.each([
-  ['flowchart LR', '%% mermade: x\nflowchart LR'],
-  ['---\ntitle: T\n---\nflowchart LR', '---\ntitle: T\n---\n%% mermade: x\nflowchart LR'],
-  ['%% mermade: old\nflowchart LR', '%% mermade: old\nflowchart LR'],
-])('withName(%j)', (source, expected) => expect(withName(source, 'x')).toBe(expected));
-
-describe('layoutFile', () => {
+describe('ownLayout', () => {
   const STYLES = JSON.stringify({
     version: 1,
     colors: { dark: { canvas: '#ffffff' } },
     styles: { teal: { base: 'pillCard', fill: '#008080' }, plainCard: { radius: 2 } },
   });
   const shared = readSharedStyles(STYLES);
-  const reopen = (text: string) => readRepoLayout('x', text, STYLES);
+  const reopen = (text: string) => openLayout(text, STYLES);
 
   it('leaves out everything that matches the shared styles', () => {
-    const layout = readRepoLayout('x', undefined, STYLES);
-    expect(JSON.parse(layoutFile(layout, shared))).toEqual({ version: VERSION, nodes: {}, edges: {} });
+    const layout = openLayout(undefined, STYLES);
+    expect(JSON.parse(saveLayout(layout, shared))).toEqual({ version: VERSION, nodes: {}, edges: {} });
   });
 
   it('keeps differences, including going back to a default', () => {
-    const layout = readRepoLayout('x', undefined, STYLES);
+    const layout = openLayout(undefined, STYLES);
     layout.colors = { dark: { arrow: '#ff0000' } };
     layout.styles = new Map([
       ['teal', { base: 'pillCard', fill: '#008080', radius: 3 }],
       ['own', { base: 'accentCard', fill: '#123456' }],
     ]);
-    const text = layoutFile(layout, shared);
+    const text = saveLayout(layout, shared);
     expect(JSON.parse(text)).toMatchObject({
       colors: { dark: { canvas: 'page', arrow: '#ff0000' } },
       styles: { teal: { base: 'pillCard', radius: 3 }, own: { base: 'accentCard', fill: '#123456' }, plainCard: { radius: 12 } },
     });
-    expect(layoutFile(reopen(text), shared)).toBe(text);
+    expect(saveLayout(reopen(text), shared)).toBe(text);
   });
 
   it('reproduces the sample diagram', () => {
-    const { layout } = sampleWorkspace();
-    expect(readRepoLayout('x', layoutFile(layout, {}))).toEqual({ ...layout, diagramId: 'x' });
+    const { mermaid, layout } = sampleWorkspace();
+    const read = readBlock(writeBlock({ mermaid, layout }));
+    expect(read).toEqual({ mermaid: mermaid.trimEnd(), layout: { ...layout, diagramId: read.layout.diagramId } });
   });
 });
 
 describe('sharing', () => {
   const open = (styles?: string, layout?: string) =>
     new WorkspaceStore(
-      { mermaid: 'flowchart LR\n a:::mainCard --> b', layout: readRepoLayout('x', layout, styles) },
+      { mermaid: 'flowchart LR\n a:::mainCard --> b', layout: openLayout(layout, styles) },
       readSharedStyles(styles),
     );
   const sharing = (store: WorkspaceStore, name: string) => styleSharing(name, store.getState().layout, store.getState().shared!);
   /** What another diagram, without a layout of its own, sees after a save. */
-  const elsewhere = (store: WorkspaceStore) => readRepoLayout('other', undefined, stylesFile(store.getState().shared!));
-  const ownFile = (store: WorkspaceStore) => JSON.parse(layoutFile(store.getState().layout, store.getState().shared!));
+  const elsewhere = (store: WorkspaceStore) => openLayout(undefined, stylesFile(store.getState().shared!));
+  const ownFile = (store: WorkspaceStore) => JSON.parse(saveLayout(store.getState().layout, store.getState().shared!));
 
   it('shares a changed style, follows later changes, and undoes', () => {
     const store = open();
@@ -140,7 +106,7 @@ describe('sharing', () => {
   it('keeps the look here when it is no longer shared', () => {
     const store = open(stylesFile({ styles: new Map([['teal', { base: 'pillCard', fill: '#008080' }]]) }));
     store.unshareStyle('teal');
-    expect(elsewhere(store).styles?.has('teal')).toBe(false);
+    expect(elsewhere(store).styles?.has('teal')).toBeFalsy();
     expect(ownFile(store).styles.teal).toMatchObject({ base: 'pillCard', fill: '#008080' });
   });
 
@@ -148,7 +114,7 @@ describe('sharing', () => {
     const store = open(stylesFile({ styles: new Map([['teal', { base: 'pillCard' }]]) }));
     store.removeStyle('teal');
     const { layout, shared } = store.getState();
-    expect(readRepoLayout('x', layoutFile(layout, shared!), stylesFile(shared!)).styles?.has('teal')).toBe(false);
+    expect(openLayout(saveLayout(layout, shared!), stylesFile(shared!)).styles?.has('teal')).toBeFalsy();
   });
 
   it('shares colors', () => {
@@ -162,10 +128,10 @@ describe('sharing', () => {
     // Has to be written, or the shared color would apply.
     expect(ownFile(store).colors).toEqual({ light: { canvas: 'page' } });
     const { layout, shared } = store.getState();
-    expect(readRepoLayout('x', layoutFile(layout, shared!), stylesFile(shared!)).colors).toEqual({ light: { canvas: 'page' } });
+    expect(openLayout(saveLayout(layout, shared!), stylesFile(shared!)).colors).toEqual({ light: { canvas: 'page' } });
     store.matchSharedColors();
     store.unshareColors();
-    expect(elsewhere(store).colors).toEqual({});
+    expect(elsewhere(store).colors).toBeUndefined();
     expect(ownFile(store).colors).toEqual({ light: { canvas: '#fafafa' } });
   });
 });

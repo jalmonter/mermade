@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { splitBlock } from '../core/embed';
 import { parseFlowchart } from '../core/parse';
-import { diagramName, layoutPath, readRepoLayout, STYLES_PATH } from '../core/repo';
+import { readBlock, readSharedStyles, STYLES_PATH } from '../core/repo';
 import { isFlowchart } from '../repository/markdown';
 import type { PreviewContext, PreviewDiagram } from './messages';
 
@@ -39,23 +40,25 @@ export function extendMarkdownIt<T extends MarkdownIt>(md: T): T {
     const source = flowchartIn(token);
     const document = env?.currentDocument;
     if (source === undefined || document?.scheme !== 'file') return asBefore();
-    const saved = diagramName(source);
-    const number = tokens.slice(0, index + 1).filter((t) => flowchartIn(t) !== undefined).length;
+    const number = tokens.slice(0, index).filter((t) => flowchartIn(t) !== undefined).length;
     try {
-      const diagram = load(document.fsPath, saved, source, String(number));
-      const context: PreviewContext = { webviewSection: 'mermade', mermadeFile: document.toString(), mermadeSource: source };
+      const diagram = load(document.fsPath, source, String(number + 1));
+      const context: PreviewContext = {
+        webviewSection: 'mermade',
+        mermadeFile: document.toString(),
+        mermadeBlock: source,
+        mermadeNumber: number,
+      };
       const line = token.attrGet('data-line');
-      const isLost = saved !== undefined && diagram.layout === undefined;
       return (
         // The preview uses ids to recognize elements that moved, so that they aren't drawn again.
-        `<div id="mermade-${saved === undefined ? `number-${number}` : `name-${saved}`}" class="mermade-diagram code-line"` +
+        `<div id="mermade-${number + 1}" class="mermade-diagram code-line"` +
         `${line === null ? '' : ` data-line="${escape(line)}"`}` +
-        ` data-mermade="${escape(JSON.stringify(diagram))}" data-vscode-context="${escape(JSON.stringify(context))}"></div>\n` +
-        (isLost ? note(`Placed automatically, because ${layoutPath(saved)} doesn't exist.`) : '')
+        ` data-mermade="${escape(JSON.stringify(diagram))}" data-vscode-context="${escape(JSON.stringify(context))}"></div>\n`
       );
     } catch (error) {
       // Mermaid can read more than Mermade, so this is only worth a note if the reader expects a saved layout.
-      if (saved === undefined && error instanceof SourceProblem) return asBefore();
+      if (splitBlock(source).layout === undefined && error instanceof SourceProblem) return asBefore();
       const reason = error instanceof Error ? error.message : String(error);
       return asBefore() + note(`Mermade left this diagram as it is: ${reason}.`);
     }
@@ -67,18 +70,15 @@ const note = (text: string) => `<p><small>${escape(text)}</small></p>\n`;
 
 class SourceProblem extends Error {}
 
-function load(file: string, saved: string | undefined, source: string, number: string): PreviewDiagram {
-  const parsed = parseFlowchart(source);
+function load(file: string, block: string, name: string): PreviewDiagram {
+  const parsed = parseFlowchart(splitBlock(block).source);
   if (!parsed.ok) {
     const [{ line, message }] = parsed.errors;
     throw new SourceProblem(`line ${line}: ${message.replace(/\.$/, '')}`);
   }
-  const root = findRootSync(dirname(realpathSync(file)));
-  const name = saved ?? number;
-  const layout = saved === undefined ? undefined : readOptional(join(root, layoutPath(saved)));
-  const styles = readOptional(join(root, STYLES_PATH));
-  readRepoLayout(name, layout, styles);
-  return { name, source, layout, styles };
+  const styles = readOptional(join(findRootSync(dirname(realpathSync(file))), STYLES_PATH));
+  readBlock(block, readSharedStyles(styles));
+  return { name, block, styles };
 }
 
 /** Like `findRoot`, but without running Git, because the preview can't wait for an answer. */

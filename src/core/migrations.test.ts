@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { importFile } from './files';
 import { migrate, VERSION } from './migrations';
-import { layoutFile, readRepoLayout, readSharedStyles, stylesFile } from './repo';
+import { readSharedStyles, stylesFile } from './repo';
+import { openLayout, saveLayout } from './testing';
 import { deserializeWorkspace, newLayout } from './workspace';
 
 // Files as version 1 wrote them. Don't update these when the format changes.
@@ -19,7 +20,7 @@ const COLORS = { light: { canvas: '#112233' }, dark: { canvas: '#112233', arrow:
 
 describe('version 1', () => {
   it('opens every kind of file', () => {
-    const layout = readRepoLayout('x', LAYOUT_1);
+    const layout = openLayout(LAYOUT_1);
     expect(layout).toMatchObject({ grid: 8, colors: COLORS });
     expect(layout.nodes.get('a')).toEqual({ position: { x: 16, y: 24 }, size: { width: 200 }, props: { badge: 'Hi' } });
     expect(layout.edges.get('a->b#0')).toMatchObject({ sourceHandle: 'right', labelOffset: { x: 1, y: 2 } });
@@ -31,13 +32,13 @@ describe('version 1', () => {
 
   it('is saved in the current version, with the same content', () => {
     const shared = readSharedStyles(STYLES_1);
-    const layout = readRepoLayout('x', LAYOUT_1, STYLES_1);
-    const files = [layoutFile(layout, shared), stylesFile(shared)];
+    const layout = openLayout(LAYOUT_1, STYLES_1);
+    const files = [saveLayout(layout, shared), stylesFile(shared)];
     for (const file of files) expect(JSON.parse(file).version).toBe(VERSION);
-    expect(readRepoLayout('x', files[0], files[1])).toEqual(layout);
+    expect(openLayout(files[0], files[1])).toEqual(layout);
     // Files can be upgraded one at a time.
-    expect(readRepoLayout('x', files[0], STYLES_1)).toEqual(layout);
-    expect(readRepoLayout('x', LAYOUT_1, files[1])).toEqual(layout);
+    expect(openLayout(files[0], STYLES_1)).toEqual(layout);
+    expect(openLayout(LAYOUT_1, files[1])).toEqual(layout);
   });
 });
 

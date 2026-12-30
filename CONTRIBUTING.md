@@ -40,11 +40,10 @@ it and press `F5` again.
 This is how the parts work together:
 
 ```mermaid
-%% mermade: inside-mermade
 flowchart LR
   subgraph repo["Your repository"]
-    text["Markdown file<br/>[Mermaid text]"]:::pillCard
-    saved[".mermade/<br/>[Layout] [Styles]"]:::slotCard
+    text["Markdown file<br/>[Mermaid text] [Layout]"]:::slotCard
+    saved[".mermade/<br/>[Shared styles]"]:::pillCard
   end
   subgraph core["src/core"]
     edits["Text edits<br/>Change a few characters,<br/>then check the result"]:::accentCard
@@ -55,13 +54,25 @@ flowchart LR
 
   text --> parser
   parser --> store
-  saved <-- "Positions and styles" --> store
+  saved <-- "Styles" --> store
   store <-- "Moves" --> canvas
   canvas -- "New text" --> edits
   edits --> text
+
+  %% mermade layout 1
+  %% @text 0,152 224x112 icon=document
+  %% @saved 0,336 224x96 icon=folder
+  %% @edits 456,-4 240x104 icon=shield
+  %% @parser 336,168 224x80 icon=search
+  %% @store 608,168 224x80 icon=layers
+  %% @canvas 968,168 208x80 icon=image
+  %% @saved->store#0 right>bottom
+  %% @canvas->edits#0 top>right
+  %% @edits->text#0 left>top
 ```
 
-Moving a card only changes the layout. Renaming, adding, or connecting cards changes the Mermaid text, which is then read
+A diagram's layout is saved in comments at the end of its Mermaid block, which `src/core/embed.ts` reads and writes. Moving a
+card only changes its line there. Renaming, adding, or connecting cards changes the Mermaid text itself, which is then read
 again like any other text. Cards without a saved position are placed automatically. In VS Code, the files only change when
 you save.
 

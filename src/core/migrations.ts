@@ -3,6 +3,7 @@
  *
  * To change the format: raise `VERSION`, add a step from the previous version to `STEPS`, and add
  * a saved file of the old version to the tests. Never change a step that has been released.
+ * Layouts inside Mermaid blocks go through the same steps, see `HOLDS` in `embed.ts`.
  */
 
 /** Shared by workspaces, layouts, and `.mermade/styles.json`. */

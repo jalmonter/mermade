@@ -49,6 +49,18 @@ export function findBlocks(text: string): Block[] {
   return locate(splitLines(text)).map(({ source, line, heading }) => ({ source, line, heading }));
 }
 
+/** The block with exactly this text. It may have moved, unless several are the same and none is where it was. */
+export function findSame<T extends { source: string; index: number }>(blocks: T[], source: string, index: number): T | undefined {
+  const same = blocks.filter((block) => block.source === source);
+  return same.find((block) => block.index === index) ?? (same.length === 1 ? same[0] : undefined);
+}
+
+/** Flowcharts, with their position among all the Mermaid blocks in the file. */
+export const findFlowcharts = (text: string) =>
+  findBlocks(text)
+    .map((block, index) => ({ ...block, index }))
+    .filter((block) => isFlowchart(block.source));
+
 /** Throws if the new source would end its block early, or change any other block. */
 export function replaceBlock(text: string, index: number, source: string): string {
   const lines = splitLines(text);

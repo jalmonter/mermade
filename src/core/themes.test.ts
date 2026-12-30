@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { VERSION } from './migrations';
-import { colorSharing, layoutFile, readRepoLayout, readSharedStyles, stylesFile, styleSharing } from './repo';
+import { openLayout, saveLayout } from './testing';
+import { colorSharing, readSharedStyles, stylesFile, styleSharing } from './repo';
 import { WorkspaceStore } from './store';
 import { PAGE_MODES, resolveColors, resolveLook, STYLES } from './styles';
 import { PAGE, THEME_NAMES, THEMES } from './themes';
@@ -47,12 +48,12 @@ it.each(THEME_NAMES)('%s is readable', (name) => {
 
 const open = (styles?: string, layout?: string) =>
   new WorkspaceStore(
-    { mermaid: 'flowchart LR\n a:::mainCard --> b', layout: readRepoLayout('x', layout, styles) },
+    { mermaid: 'flowchart LR\n a:::mainCard --> b', layout: openLayout(layout, styles) },
     readSharedStyles(styles),
   );
 const files = (store: WorkspaceStore): [string, string] => {
   const { layout, shared } = store.getState();
-  return [layoutFile(layout, shared!), stylesFile(shared!)];
+  return [saveLayout(layout, shared!), stylesFile(shared!)];
 };
 const canvas = (store: WorkspaceStore) => resolveColors('light', store.getState().layout).canvas;
 const fill = (store: WorkspaceStore) => resolveLook('mainCard', store.getState().layout).fill;

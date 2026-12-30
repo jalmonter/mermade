@@ -154,12 +154,18 @@ try {
   await eventually('redo', async () => (await T('packing')) === t1);
   await p.keyboard.press('Meta+s');
   await settled();
-  const named = md0.replace('```mermaid\nflowchart LR', '```mermaid\n%% mermade: chat-flow\nflowchart LR');
+  const withoutLayout = (text) => text.replace(/\n\n  %% mermade layout 1.*(?:\n  %% .*)+/, '');
   await eventually(
-    'Cmd+S saves both files',
-    async () => rd('README.md') === named && existsSync(`${dir}/.mermade/layouts/chat-flow.json`) && /Saved/.test(await status()),
+    'Cmd+S saves the layout inside the block, and nothing else',
+    async () =>
+      rd('README.md').includes('\n  %% @packing ') &&
+      withoutLayout(rd('README.md')) === md0 &&
+      !existsSync(`${dir}/.mermade`) &&
+      /Saved/.test(await status()),
     async () => [await status(), await alert()],
   );
+  ok('the layout is hidden from the text', !(await f.locator('.cm-content').innerText()).includes('%% mermade'));
+  const saved = rd('README.md');
   await f.locator('button', { hasText: 'README.md' }).click();
   await wait(900);
   await eventually('file name shows the text beside it', async () => (await mdTab.count()) === 1 && (await groups.count()) === 2);
@@ -193,7 +199,7 @@ try {
   const shown = await p.locator('.editor-group-container').last().locator('.view-lines').innerText();
   await eventually(
     'source change lands in the open document, unsaved like the rest',
-    async () => rd('README.md') === named && /Saved/.test(await status()) && (await p.locator('.tab.dirty').count()) === 1,
+    async () => rd('README.md') === saved && /Saved/.test(await status()) && (await p.locator('.tab.dirty').count()) === 1,
     async () => [await status(), await alert(), shown.slice(0, 80)],
   );
   await p.locator('.editor-group-container').last().locator('.view-line').first().click();
@@ -221,16 +227,15 @@ try {
     'same diagram reuses its tab, and replaces the text again',
     async () => (await p.locator('.tab', { hasText: 'Layout:' }).count()) === 1 && (await mdTab.count()) === 0,
   );
-  writeFileSync(
-    `${dir}/.mermade/layouts/chat-flow.json`,
-    rd('.mermade/layouts/chat-flow.json').replace(/"version": \d+,/, '$&\n  "grid": 8,'),
-  );
+  writeFileSync(`${dir}/README.md`, rd('README.md').replace('mermade layout 1', '$& grid=8'));
+  // VS Code's own copy of the file follows a moment later.
+  await wait(1000);
   await drag('payment', 0, 40);
   await f.getByRole('button', { name: 'Save', exact: true }).click();
   await settled();
   await eventually(
     'conflict refused',
-    async () => (await alert()).includes('was changed since'),
+    async () => (await alert()).includes('was changed in README.md'),
     async () => await alert(),
   );
   await f.getByRole('button', { name: 'Reload', exact: true }).click();
@@ -263,7 +268,7 @@ try {
     async () => existsSync(`${dir}/diagram.png`),
   );
   // Close with unsaved changes.
-  const before = rd('.mermade/layouts/chat-flow.json');
+  const before = rd('README.md');
   await drag('invoice', 0, 60);
   await wait(300);
   await p.locator('.tab', { hasText: 'Layout:' }).locator('.tab-actions .action-label').first().click();
@@ -273,7 +278,10 @@ try {
   await p.screenshot({ path: `${out}/vsc-toast.png` });
   await toast.locator('.monaco-button', { hasText: 'Save' }).click();
   await wait(1200);
-  await eventually('and saving then works', async () => rd('.mermade/layouts/chat-flow.json') !== before);
+  await eventually(
+    'and saving then works',
+    async () => rd('README.md') !== before && withoutLayout(rd('README.md')) === withoutLayout(before),
+  );
 } catch (e) {
   ok('runs to the end', false, e.message.slice(0, 700));
   await p.screenshot({ path: `${out}/vsc-error.png` }).catch(() => {});

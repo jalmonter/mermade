@@ -1,10 +1,10 @@
 import { execFile } from 'node:child_process';
-import { lstat, mkdir, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, relative, sep } from 'node:path';
+import { lstat, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { dirname, join, sep } from 'node:path';
 import { promisify } from 'node:util';
-import { diagramName, layoutPath, readRepoLayout, readSharedStyles, STYLES_PATH } from '../core/repo';
+import { readBlock, readSharedStyles, STYLES_PATH } from '../core/repo';
 import type { DiagramRef, OpenedDiagram, SavedDiagram, SaveRequest } from './api';
-import { findBlocks, isFlowchart, replaceBlock } from './markdown';
+import { findFlowcharts, findSame, replaceBlock } from './markdown';
 
 const MARKDOWN = /\.(?:md|markdown)$/i;
 const MAX_FILE_SIZE = 5_000_000;
@@ -20,8 +20,7 @@ export async function findRoot(folder: string): Promise<string> {
 }
 
 // A repository's own settings could otherwise make Git run a program.
-const git = async (cwd: string, ...args: string[]) =>
-  (await run('git', ['-c', 'core.fsmonitor=false', ...args], { cwd, maxBuffer: 1e8 })).stdout;
+const git = async (cwd: string, ...args: string[]) => (await run('git', ['-c', 'core.fsmonitor=false', ...args], { cwd })).stdout;
 
 /** Markdown files that are open in an editor, whose text can be newer than what is on disk. */
 export interface OpenFiles {
@@ -39,28 +38,13 @@ export class Repository {
     this.openFiles = openFiles;
   }
 
-  async open(ref: DiagramRef): Promise<OpenedDiagram> {
-    const found = await this.scan();
-    const diagram = found.find((d) => d.file === ref.file && d.index === ref.index);
-    if (!diagram) throw new RequestError("This diagram can't be found. Its file may have changed, or Git may ignore it.");
-    const { file, index, source, name, heading } = diagram;
-    const taken = new Set(found.map((d) => d.name));
-    const wanted = slug(heading) || slug(basename(file).replace(MARKDOWN, '')) || 'diagram';
-    let suggestedName = wanted;
-    for (let i = 2; taken.has(suggestedName) || (await this.readOptional(layoutPath(suggestedName))) !== undefined; i++) {
-      suggestedName = `${wanted}-${i}`;
-    }
-    return {
-      file,
-      index,
-      source,
-      suggestedName,
-      layout: name ? await this.readOptional(layoutPath(name)) : undefined,
-      styles: await this.readOptional(STYLES_PATH),
-    };
+  async open({ file, index }: DiagramRef): Promise<OpenedDiagram> {
+    const diagram = findFlowcharts(await this.readMarkdown(file)).find((block) => block.index === index);
+    if (!diagram) throw new RequestError("This diagram can't be found. Its file may have changed.");
+    return { file, index, block: diagram.source, heading: diagram.heading, styles: await this.readOptional(STYLES_PATH) };
   }
 
-  /** Writes the layout file and, if they changed, the shared styles and the Markdown file. Writes nothing on a conflict. */
+  /** Writes the Markdown file and, if they changed, the shared styles. Writes nothing on a conflict. */
   save(request: SaveRequest): Promise<SavedDiagram> {
     // One at a time, so two saves can't both pass the checks and then overwrite each other.
     const result = this.queue.then(() => this.write(request));
@@ -68,99 +52,47 @@ export class Repository {
     return result;
   }
 
-  private async write({ file, index, source, layout, styles, base }: SaveRequest): Promise<SavedDiagram> {
-    const found = await this.scan();
-    const same = found.filter((d) => d.file === file && d.source === base.source);
-    // The diagram may have moved because of changes elsewhere in the file.
-    const mine = same.find((d) => d.index === index) ?? (same.length === 1 ? same[0] : undefined);
-    if (!mine) {
-      throw new RequestError(`This diagram was changed in ${file} since you opened it.`);
-    }
-    const name = diagramName(source);
-    if (!name) throw new RequestError('The diagram needs a name before it can be saved.');
-    if (found.some((d) => d !== mine && d.name === name)) {
-      throw new RequestError(`Another diagram is already called "${name}".`);
-    }
-    try {
-      readRepoLayout(name, layout);
-      readSharedStyles(styles);
-    } catch (error) {
-      throw new RequestError(error instanceof Error ? error.message : String(error));
-    }
-    const path = layoutPath(name);
-    const onDisk = await this.readOptional(path);
-    const isRenamed = name !== mine.name;
-    if (onDisk !== undefined && onDisk !== layout && (isRenamed || onDisk !== base.layout)) {
-      throw new RequestError(isRenamed ? `${path} already exists.` : `${path} was changed since you opened it.`);
-    }
-    const stylesOnDisk = await this.readOptional(STYLES_PATH);
-    const writesStyles = styles !== undefined && styles !== base.styles && styles !== stylesOnDisk;
-    if (writesStyles && stylesOnDisk !== base.styles) {
-      throw new RequestError(`${STYLES_PATH} was changed since you opened this diagram.`);
-    }
+  private async write({ file, index, block, styles, base }: SaveRequest): Promise<SavedDiagram> {
     const before = await this.readMarkdown(file);
+    const mine = findSame(findFlowcharts(before), base.block, index);
+    if (!mine) throw new RequestError(`This diagram was changed in ${file} since you opened it.`);
     let after: string;
     try {
-      after = replaceBlock(before, mine.index, source);
+      readBlock(block, readSharedStyles(styles));
+      after = replaceBlock(before, mine.index, block);
     } catch (error) {
       throw new RequestError(error instanceof Error ? error.message : String(error));
     }
+    const stylesOnDisk = await this.readOptional(STYLES_PATH);
+    if (styles !== undefined && styles !== base.styles && styles !== stylesOnDisk) {
+      if (stylesOnDisk !== base.styles) {
+        throw new RequestError(`${STYLES_PATH} was changed since you opened this diagram.`);
+      }
+      await this.writeStyles(styles);
+    }
+    if (after !== before && !(await this.openFiles?.write(file, after))) await writeFile(join(this.root, file), after);
+    return { block, styles: styles ?? base.styles, index: mine.index };
+  }
 
-    const folder = join(this.root, dirname(path));
-    await mkdir(folder, { recursive: true });
-    if (!(await realpath(folder)).startsWith(this.root + sep)) {
+  private async writeStyles(styles: string): Promise<void> {
+    const path = join(this.root, STYLES_PATH);
+    await mkdir(dirname(path), { recursive: true });
+    if (!(await realpath(dirname(path))).startsWith(this.root + sep)) {
       throw new RequestError('.mermade points outside this repository.');
     }
-    // Both are checked before either is written.
-    const writes = [...(onDisk !== layout ? [[path, layout]] : []), ...(writesStyles ? [[STYLES_PATH, styles]] : [])];
-    for (const [target] of writes) {
-      const info = await lstat(join(this.root, target)).catch(() => undefined);
-      if (info?.isSymbolicLink()) throw new RequestError(`${target} is a link, so it can't be saved.`);
-    }
-    for (const [target, text] of writes) await writeFile(join(this.root, target), text);
-    if (after !== before && !(await this.openFiles?.write(file, after))) await writeFile(join(this.root, file), after);
-    return { source, layout, styles: styles ?? base.styles, index: mine.index };
+    const info = await lstat(path).catch(() => undefined);
+    if (info?.isSymbolicLink()) throw new RequestError(`${STYLES_PATH} is a link, so it can't be saved.`);
+    await writeFile(path, styles);
   }
 
-  /** Every flowchart in the repository's Markdown files. */
-  private async scan() {
-    const files = await this.markdownFiles();
-    const perFile = files.map(async (file) => {
-      const text = await this.readMarkdown(file).catch(() => '');
-      return findBlocks(text)
-        .map((block, index) => ({ file, index, ...block, name: diagramName(block.source) }))
-        .filter((block) => isFlowchart(block.source));
-    });
-    return (await Promise.all(perFile)).flat();
-  }
-
-  private async markdownFiles(): Promise<string[]> {
-    const tracked = await git(this.root, 'ls-files', '-co', '--exclude-standard', '-z').catch(() => undefined);
-    const files = tracked === undefined ? await this.walk(this.root) : [...new Set(tracked.split('\0'))];
-    const usable = await Promise.all(
-      files
-        .filter((file) => MARKDOWN.test(file))
-        .map(async (file) => {
-          // Links are skipped, because they can lead outside the repository.
-          const info = await lstat(join(this.root, file)).catch(() => undefined);
-          return info?.isFile() && info.size <= MAX_FILE_SIZE ? [file] : [];
-        }),
-    );
-    return usable.flat().sort();
-  }
-
-  private async walk(folder: string): Promise<string[]> {
-    const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
-    const nested = entries.map(async (entry) => {
-      const path = join(folder, entry.name);
-      if (entry.isFile()) return [relative(this.root, path).split(sep).join('/')];
-      const skip = !entry.isDirectory() || entry.name.startsWith('.') || entry.name === 'node_modules';
-      return skip ? [] : this.walk(path);
-    });
-    return (await Promise.all(nested)).flat();
-  }
-
+  /** Refuses links, because they can lead outside the repository. */
   private async readMarkdown(file: string): Promise<string> {
+    const path = join(this.root, file);
+    const real = await realpath(path).catch(() => undefined);
+    if (!MARKDOWN.test(file) || real !== path || !path.startsWith(this.root + sep)) {
+      throw new RequestError(`${file} isn't a Markdown file in this repository.`);
+    }
+    if ((await lstat(path)).size > MAX_FILE_SIZE) throw new RequestError(`${file} is too large.`);
     return this.openFiles?.read(file) ?? this.readText(file);
   }
 
@@ -179,12 +111,3 @@ export class Repository {
     return text;
   }
 }
-
-const slug = (text = '') =>
-  text
-    .normalize('NFKD')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s_-]/g, '')
-    .replace(/[\s_-]+/g, '-')
-    .slice(0, 50)
-    .replace(/^-|-$/g, '');

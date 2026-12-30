@@ -2,9 +2,8 @@ import { realpathSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import * as vscode from 'vscode';
 import { TOKEN_TYPES } from '../core/highlight';
-import { diagramName } from '../core/repo';
 import type { SaveRequest } from '../repository/api';
-import { findBlocks, isFlowchart, type Block } from '../repository/markdown';
+import { findBlocks, findFlowcharts, findSame } from '../repository/markdown';
 import { findRoot, Repository, type OpenFiles } from '../repository/repository';
 import { highlightMarkdown, VSCODE_TYPES } from './highlighting';
 import type { PageData, PreviewContext, Reply, Request } from './messages';
@@ -15,13 +14,13 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 
 export function activate(context: vscode.ExtensionContext) {
   const editors = new Editors(context.extensionUri);
-  const watcher = vscode.workspace.createFileSystemWatcher('**/.mermade/**/*.json');
+  const watcher = vscode.workspace.createFileSystemWatcher('**/.mermade/styles.json');
   context.subscriptions.push(
     vscode.languages.registerCodeLensProvider({ language: 'markdown', scheme: 'file' }, { provideCodeLenses }),
     vscode.languages.registerDocumentSemanticTokensProvider({ language: 'markdown' }, { provideDocumentSemanticTokens }, LEGEND),
     vscode.commands.registerCommand(COMMAND, async (from?: vscode.Uri | PreviewContext, index?: number) => {
       try {
-        if (from && 'mermadeSource' in from) return await editors.showFromPreview(from);
+        if (from && 'mermadeBlock' in from) return await editors.showFromPreview(from);
         const uri = from;
         const document = uri ? await vscode.workspace.openTextDocument(uri) : vscode.window.activeTextEditor?.document;
         if (document) await editors.show(document, index ?? diagramAtCursor(document));
@@ -38,14 +37,16 @@ export function activate(context: vscode.ExtensionContext) {
   return { extendMarkdownIt };
 }
 
-/** Previews only follow changes to the text by themselves, not to the layouts. */
+/** Previews only follow changes to the text by themselves, not to the shared styles. */
 const refreshPreviews = () => void vscode.commands.executeCommand('markdown.preview.refresh').then(undefined, () => {});
 
-/** Flowcharts, with their position among all the Mermaid blocks in the file. */
-const flowcharts = (document: vscode.TextDocument) =>
-  findBlocks(document.getText())
-    .map((block, index) => ({ ...block, index }))
-    .filter((block) => isFlowchart(block.source));
+const flowcharts = (document: vscode.TextDocument) => findFlowcharts(document.getText());
+
+/** Finds a diagram again after its file changed. If its own text changed too, it is the one that is now in its place. */
+function findAgain(document: vscode.TextDocument, block: string, index: number) {
+  const all = flowcharts(document);
+  return findSame(all, block, index) ?? all.find((b) => b.index === index);
+}
 
 function provideCodeLenses(document: vscode.TextDocument): vscode.CodeLens[] {
   return flowcharts(document).map(({ line, index }) => {
@@ -76,7 +77,9 @@ function diagramAtCursor(document: vscode.TextDocument): number {
 interface OpenEditor {
   panel: vscode.WebviewPanel;
   uri: string;
-  source: string;
+  /** The text and position of the diagram when it was last opened or saved. */
+  block: string;
+  index: number;
 }
 
 class Editors {
@@ -88,9 +91,9 @@ class Editors {
   }
 
   /** Opens a diagram from the Markdown preview. */
-  async showFromPreview({ mermadeFile, mermadeSource }: PreviewContext): Promise<void> {
+  async showFromPreview({ mermadeFile, mermadeBlock, mermadeNumber }: PreviewContext): Promise<void> {
     const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(mermadeFile));
-    const found = flowcharts(document).find((block) => isSameDiagram(mermadeSource, block));
+    const found = findAgain(document, mermadeBlock, flowcharts(document)[mermadeNumber]?.index ?? -1);
     if (!found) throw new Error('This diagram is no longer in the file.');
     await this.show(document, found.index);
   }
@@ -99,7 +102,9 @@ class Editors {
     const block = findBlocks(document.getText())[index];
     if (!block) throw new Error('This diagram is no longer in the file.');
     const uri = document.uri.toString();
-    const existing = [...this.open].find((editor) => editor.uri === uri && isSameDiagram(editor.source, block));
+    const existing = [...this.open].find(
+      (editor) => editor.uri === uri && findAgain(document, editor.block, editor.index)?.index === index,
+    );
     if (existing) {
       existing.panel.reveal();
       return closeTextTab(document);
@@ -112,7 +117,7 @@ class Editors {
     const diagram: PageData = { file: relative(root, path).split(sep).join('/'), index };
 
     const ui = vscode.Uri.joinPath(this.extensionUri, 'ui');
-    const title = `Layout: ${diagramName(block.source) ?? block.heading ?? 'diagram'}`;
+    const title = `Layout: ${block.heading ?? 'diagram'}`;
     const panel = vscode.window.createWebviewPanel(
       'mermade',
       title,
@@ -123,7 +128,7 @@ class Editors {
         retainContextWhenHidden: true,
       },
     );
-    const editor: OpenEditor = { panel, uri, source: block.source };
+    const editor: OpenEditor = { panel, uri, block: block.source, index };
     this.open.add(editor);
     let draft: SaveRequest | undefined;
     let isReplaced = false;
@@ -131,10 +136,9 @@ class Editors {
     const answers = {
       open: async () => {
         // Reloading should follow the diagram if it moved.
-        const now = flowcharts(await vscode.workspace.openTextDocument(document.uri));
-        const moved = now.filter((b) => isSameDiagram(editor.source, b));
-        const opened = await repository.open({ ...diagram, index: moved.length === 1 ? moved[0].index : diagram.index });
-        editor.source = opened.source;
+        const now = findAgain(await vscode.workspace.openTextDocument(document.uri), editor.block, editor.index);
+        const opened = await repository.open({ file: diagram.file, index: now?.index ?? editor.index });
+        Object.assign(editor, { block: opened.block, index: opened.index });
         // Only now, so a diagram that can't be opened doesn't take the text away.
         if (!isReplaced) await closeTextTab(document);
         isReplaced = true;
@@ -142,9 +146,7 @@ class Editors {
       },
       save: async (request: SaveRequest) => {
         const saved = await repository.save(request);
-        editor.source = saved.source;
-        diagram.index = saved.index;
-        panel.title = `Layout: ${diagramName(saved.source)}`;
+        Object.assign(editor, { block: saved.block, index: saved.index });
         // The watcher doesn't cover files outside the open folder.
         refreshPreviews();
         return saved;
@@ -163,7 +165,7 @@ class Editors {
       if (message.type === 'open') void reply(message.id, answers.open());
       else if (message.type === 'save') void reply(message.id, answers.save(message.request));
       else if (message.type === 'confirm') void reply(message.id, answers.confirm(message.question));
-      else if (message.type === 'showSource') void showSource(document.uri, editor.source);
+      else if (message.type === 'showSource') void showSource(document.uri, editor);
       else if (message.type === 'draft') draft = message.draft;
       else void download(document.uri, message.name, message.base64);
     });
@@ -208,17 +210,12 @@ async function closeTextTab(document: vscode.TextDocument): Promise<void> {
   if (tab && !tab.isDirty && !tab.isPinned) await vscode.window.tabGroups.close(tab, true);
 }
 
-async function showSource(uri: vscode.Uri, source: string): Promise<void> {
+async function showSource(uri: vscode.Uri, { block, index }: OpenEditor): Promise<void> {
   const document = await vscode.workspace.openTextDocument(uri);
-  const line = flowcharts(document).find((block) => isSameDiagram(source, block))?.line ?? 1;
+  const line = findAgain(document, block, index)?.line ?? 1;
   const selection = new vscode.Range(line - 1, 0, line - 1, 0);
   const viewColumn = textTab(document)?.group.viewColumn ?? vscode.ViewColumn.Beside;
   await vscode.window.showTextDocument(document, { viewColumn, selection });
-}
-
-function isSameDiagram(source: string, block: Block): boolean {
-  const name = diagramName(source);
-  return name ? diagramName(block.source) === name : block.source === source;
 }
 
 /** Lets the repository see and change Markdown files as they are in VS Code, including unsaved edits. */
@@ -261,7 +258,7 @@ function difference(before: string, after: string) {
 
 /** VS Code can't stop a page from closing, so unsaved changes are offered back afterwards. */
 async function offerToSave(repository: Repository, draft: SaveRequest) {
-  const question = `The layout of "${diagramName(draft.source)}" has unsaved changes.`;
+  const question = `A diagram in ${draft.file} has unsaved changes.`;
   if ((await vscode.window.showWarningMessage(question, 'Save', 'Discard')) !== 'Save') return;
   await repository
     .save(draft)

@@ -9,14 +9,13 @@ beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'mermade-preview-')));
   mkdirSync(join(root, '.git'));
   mkdirSync(join(root, 'docs'));
-  mkdirSync(join(root, '.mermade/layouts'), { recursive: true });
+  mkdirSync(join(root, '.mermade'));
   writeFileSync(join(root, 'docs/a.md'), '');
-  writeFileSync(join(root, '.mermade/layouts/flow.json'), LAYOUT);
 });
 afterEach(() => rmSync(root, { recursive: true }));
 
-const LAYOUT = '{ "version": 3, "nodes": { "a": { "position": { "x": 10, "y": 20 } } }, "edges": {} }';
-const FLOW = '%% mermade: flow\nflowchart LR\n  a["<b> & \\"c\\""] --> b\n';
+const LAYOUT = '\n  %% mermade layout 1\n  %% @a 10,20\n';
+const FLOW = 'flowchart LR\n  a["<b> & \\"c\\""] --> b\n' + LAYOUT;
 
 function render(content: string, { info = 'mermaid', scheme = 'file' } = {}) {
   const md = extendMarkdownIt<MarkdownIt>({ renderer: { rules: { fence: () => 'ORIGINAL' } } });
@@ -43,34 +42,37 @@ const attribute = (html: string, name: string) =>
 test('leaves a place for a diagram with a saved layout', () => {
   const source = FLOW.replace('<b> & \\"c\\"', '<b> & c');
   const html = render(source);
-  expect(attribute(html, 'data-mermade')).toEqual({ name: 'flow', source: source.trimEnd(), layout: LAYOUT });
-  expect(attribute(html, 'data-vscode-context')).toMatchObject({ webviewSection: 'mermade', mermadeSource: source.trimEnd() });
+  expect(attribute(html, 'data-mermade')).toEqual({ name: '1', block: source.trimEnd() });
+  expect(attribute(html, 'data-vscode-context')).toEqual({
+    webviewSection: 'mermade',
+    mermadeFile: `file://${join(root, 'docs/a.md')}`,
+    mermadeBlock: source.trimEnd(),
+    mermadeNumber: 0,
+  });
   expect(html).toContain('data-line="4"');
   expect(html).not.toContain('<b>');
 });
 
 test('leaves everything else to the preview', () => {
-  expect(render('%% mermade: flow\nsequenceDiagram\n  A->>B: hi\n')).toBe('ORIGINAL');
-  expect(render('%% mermade: flow\nflowchart LR\n  a --> b\n', { info: 'js' })).toBe('ORIGINAL');
-  expect(render('%% mermade: flow\nflowchart LR\n  a --> b\n', { scheme: 'untitled' })).toBe('ORIGINAL');
+  expect(render('sequenceDiagram\n  A->>B: hi\n')).toBe('ORIGINAL');
+  expect(render('flowchart LR\n  a --> b\n', { info: 'js' })).toBe('ORIGINAL');
+  expect(render('flowchart LR\n  a --> b\n', { scheme: 'untitled' })).toBe('ORIGINAL');
 });
 
-test('says why a named diagram is drawn the usual way', () => {
-  expect(render('%% mermade: other\nflowchart LR\n  a --> b\n')).toMatch(/^<div(?:.|\n)*layouts\/other\.json doesn't exist/);
-  expect(render('%% mermade: flow\nflowchart LR\n  a -->\n')).toMatch(/^ORIGINAL.*line 3/);
-  writeFileSync(join(root, '.mermade/layouts/flow.json'), '{ <oops>');
-  const html = render('%% mermade: flow\nflowchart LR\n  a --> b\n');
-  expect(html).toMatch(/^ORIGINAL.*flow\.json/);
+test('says why a diagram with a saved layout is drawn the usual way', () => {
+  expect(render(`flowchart LR\n  a -->\n${LAYOUT}`)).toMatch(/^ORIGINAL.*line 2/);
+  const html = render(`flowchart LR\n  a --> b\n${LAYOUT}  %% @b <oops>\n`);
+  expect(html).toMatch(/^ORIGINAL.*The saved layout: .*can't be read/);
   expect(html).not.toContain('<oops>');
 });
 
 test('leaves a place for a flowchart that was never saved, with the shared styles', () => {
   writeFileSync(join(root, '.mermade/styles.json'), '{ "version": 3, "theme": "ember" }');
   const html = render('flowchart LR\n  a --> b\n');
-  expect(html).toContain('id="mermade-number-1"');
+  expect(html).toContain('id="mermade-1"');
   expect(attribute(html, 'data-mermade')).toEqual({
     name: '1',
-    source: 'flowchart LR\n  a --> b',
+    block: 'flowchart LR\n  a --> b',
     styles: '{ "version": 3, "theme": "ember" }',
   });
   expect(html).not.toContain('<small>');

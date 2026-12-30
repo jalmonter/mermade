@@ -14,7 +14,7 @@ makeRepository(dir, {
 });
 const rd = (f) => readFileSync(join(dir, f), 'utf8');
 const styles = () => JSON.parse(rd('.mermade/styles.json')),
-  mine = () => JSON.parse(rd('.mermade/layouts/chat-flow.json'));
+  mine = () => rd('README.md');
 const { page: p, quit } = await openVsCode(D, dir);
 p.setDefaultTimeout(10_000);
 const logs = [];
@@ -72,7 +72,7 @@ try {
   };
 
   await eventually('shared colors applied', async () => (await css('.react-flow', 'backgroundColor')) === 'rgb(16, 32, 48)');
-  ok('name suggested', (await f.getByLabel('Diagram name').inputValue()) === 'chat-flow');
+  ok('titled after its heading', (await f.getByRole('banner').textContent()).includes('Chat flow'));
   await f.locator('[data-id=a]').click();
   await radius('3');
   await inspector().getByRole('button', { name: 'Use for all diagrams' }).click();
@@ -80,7 +80,8 @@ try {
   await save();
   await eventually(
     'shared style saved once',
-    async () => styles().styles?.mainCard?.radius === 3 && mine().styles === undefined && (await saved()),
+    async () =>
+      styles().styles?.mainCard?.radius === 3 && mine().includes('%% @a ') && !mine().includes('%% style') && (await saved()),
     messages,
   );
   await radius('5');
@@ -157,7 +158,7 @@ try {
   await save();
   await eventually(
     'fixed text saved, with the new card placed',
-    async () => rd('README.md').includes('  b --> c\n```') && Boolean(mine().nodes.c?.position) && (await saved()),
+    async () => mine().includes('  b --> c\n\n  %% mermade layout 1') && /%% @c -?\d/.test(mine()) && (await saved()),
     messages,
   );
 
@@ -171,7 +172,7 @@ try {
   await save();
   await eventually(
     'shared colors saved',
-    async () => JSON.stringify(styles().colors).includes('#203040') && mine().colors === undefined && (await saved()),
+    async () => JSON.stringify(styles().colors).includes('#203040') && !/%% (?:light|dark)/.test(mine()) && (await saved()),
     messages,
   );
 
@@ -197,14 +198,8 @@ try {
   await f.getByRole('button', { name: 'Update for all diagrams' }).click();
   await eventually('theme can be shared', async () => (await sharing()).includes('Used by all diagrams'), sharing);
   await p.keyboard.press('Escape');
-  await f.getByLabel('Diagram name').fill('chat-flow');
-  const other = rd('docs/other.md');
   await save();
-  await eventually(
-    'taken name refused',
-    async () => (await alert()).includes('already called') && rd('docs/other.md') === other,
-    messages,
-  );
+  await eventually('and saved', async () => styles().theme === 'forest' && rd('docs/other.md').includes('%% @x '), messages);
 } catch (error) {
   ok('runs to the end', false, error.message.slice(0, 700));
   await p.screenshot({ path: `${out}/vsc-share-error.png` }).catch(() => {});

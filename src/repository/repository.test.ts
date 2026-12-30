@@ -10,8 +10,7 @@ vi.setConfig({ testTimeout: 20_000 });
 
 const FLOW = 'flowchart LR\n  a --> b';
 const DOC = `# Chat Flow!\n\n\`\`\`mermaid\n${FLOW}\n\`\`\`\n\nEnd\n`;
-const LAYOUT = '{\n  "version": 1,\n  "nodes": {},\n  "edges": {}\n}\n';
-const NAMED = `%% mermade: chat\n${FLOW}`;
+const SAVED = `${FLOW}\n\n  %% mermade layout 1\n  %% @a 0,16`;
 
 let root: string;
 let repo: Repository;
@@ -24,8 +23,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(root, { recursive: true }));
 
-const save = (over: object = {}) =>
-  repo.save({ file: 'README.md', index: 0, source: NAMED, layout: LAYOUT, base: { source: FLOW }, ...over });
+const save = (over: object = {}) => repo.save({ file: 'README.md', index: 0, block: SAVED, base: { block: FLOW }, ...over });
 
 /** Whether the first diagram of a file can be opened. */
 const opens = (file: string) =>
@@ -35,41 +33,39 @@ const opens = (file: string) =>
   );
 
 describe('Repository', () => {
-  it('finds flowcharts, and suggests a name from the heading', async () => {
-    mkdirSync(path('node_modules'));
-    writeFileSync(path('node_modules/x.md'), DOC);
+  it('opens flowcharts, and nothing else', async () => {
     writeFileSync(path('other.md'), '```mermaid\nsequenceDiagram\n```\n');
-    expect(await Promise.all(['README.md', 'node_modules/x.md', 'other.md'].map(opens))).toEqual([true, false, false]);
-    expect(await repo.open({ file: 'README.md', index: 0 })).toMatchObject({ source: FLOW, suggestedName: 'chat-flow' });
+    writeFileSync(path('text.txt'), DOC);
+    expect(await Promise.all(['README.md', 'other.md', 'text.txt', 'none.md'].map(opens))).toEqual([true, false, false, false]);
+    expect(await repo.open({ file: 'README.md', index: 0 })).toEqual({
+      file: 'README.md',
+      index: 0,
+      block: FLOW,
+      heading: 'Chat Flow!',
+    });
   });
 
-  it('follows .gitignore, and works from a subfolder', async () => {
+  it('finds the repository from a subfolder', async () => {
     execFileSync('git', ['init', '-q'], { cwd: root });
     mkdirSync(path('docs'));
-    writeFileSync(path('docs/a.md'), DOC);
-    writeFileSync(path('ignored.md'), DOC);
-    writeFileSync(path('.gitignore'), 'ignored.md\n');
     expect(await findRoot(path('docs'))).toBe(root);
-    expect(await Promise.all(['README.md', 'docs/a.md', 'ignored.md'].map(opens))).toEqual([true, true, false]);
   });
 
-  it('saves the layout, and only the name into the Markdown', async () => {
+  it('saves the layout in the Markdown, and changes nothing else', async () => {
     await save();
-    expect(read('README.md')).toBe(DOC.replace(FLOW, NAMED));
-    expect(read('.mermade/layouts/chat.json')).toBe(LAYOUT);
-    const next = LAYOUT.replace('"version": 1', '"version": 1,\n  "grid": 8');
-    await save({ layout: next, base: { source: NAMED, layout: LAYOUT } });
-    expect(read('.mermade/layouts/chat.json')).toBe(next);
+    expect(read('README.md')).toBe(DOC.replace(FLOW, SAVED));
+    const next = SAVED.replace('0,16', '32,16');
+    await save({ block: next, base: { block: SAVED } });
+    expect(read('README.md')).toBe(DOC.replace(FLOW, next));
+    expect(existsSync(path('.mermade'))).toBe(false);
   });
 
   it.each([
     ['a changed diagram', () => writeFileSync(path('README.md'), DOC.replace('a --> b', 'a --> c')), {}, /was changed in README/],
-    ['a name in use', () => writeFileSync(path('b.md'), DOC.replace(FLOW, NAMED)), {}, /already called "chat"/],
-    ['no name', () => {}, { source: FLOW }, /needs a name/],
-    ['a name that is a path', () => {}, { source: `%% mermade: ../x\n${FLOW}` }, /needs a name/],
-    ['an invalid layout', () => {}, { layout: '{}' }, /version/],
-    ['a code fence', () => {}, { source: `${NAMED}\n\`\`\`` }, /code fence/],
-    ['an unlisted file', () => {}, { file: '../README.md' }, /was changed/],
+    ['an invalid layout', () => {}, { block: `${SAVED}\n  %% @b 1,2,3` }, /can't be read/],
+    ['a layout from the future', () => {}, { block: SAVED.replace('layout 1', 'layout 99') }, /newer version/],
+    ['a code fence', () => {}, { block: `${SAVED}\n\`\`\`` }, /code fence/],
+    ['an unlisted file', () => {}, { file: '../README.md' }, /isn't a Markdown file in this/],
   ])('refuses %s, and writes nothing', async (_, prepare, over, message) => {
     prepare();
     const before = read('README.md');
@@ -78,11 +74,12 @@ describe('Repository', () => {
     expect(existsSync(path('.mermade'))).toBe(false);
   });
 
-  it('refuses to replace a layout it did not load', async () => {
-    mkdirSync(path('.mermade/layouts'), { recursive: true });
-    writeFileSync(path('.mermade/layouts/chat.json'), '{"mine": true}');
-    await expect(save()).rejects.toThrow(/already exists/);
-    expect(read('README.md')).toBe(DOC);
+  it('notices a layout that was changed elsewhere', async () => {
+    await save();
+    const theirs = read('README.md').replace('0,16', '99,16');
+    writeFileSync(path('README.md'), theirs);
+    await expect(save({ base: { block: SAVED } })).rejects.toThrow(/was changed in README/);
+    expect(read('README.md')).toBe(theirs);
   });
 
   it('does not follow links out of the repository', async () => {
@@ -91,8 +88,9 @@ describe('Repository', () => {
     symlinkSync(join(outside, 'x.md'), path('link.md'));
     symlinkSync(outside, path('.mermade'));
     expect(await Promise.all(['README.md', 'link.md'].map(opens))).toEqual([true, false]);
-    await expect(save()).rejects.toThrow(/outside this repository/);
-    expect(existsSync(join(outside, 'layouts/chat.json'))).toBe(false);
+    await expect(save({ styles: '{"version":1}' })).rejects.toThrow(/outside this repository/);
+    expect(existsSync(join(outside, 'styles.json'))).toBe(false);
+    expect(read('README.md')).toBe(DOC);
     rmSync(outside, { recursive: true });
   });
 
@@ -101,25 +99,26 @@ describe('Repository', () => {
     await save({ styles });
     expect(read('.mermade/styles.json')).toBe(styles);
     writeFileSync(path('.mermade/styles.json'), '{ "version": 1 }');
-    const next = { source: NAMED, layout: LAYOUT.replace('1', '1 '), base: { source: NAMED, layout: LAYOUT, styles } };
-    await expect(save({ ...next, styles: '{"version":1}' })).rejects.toThrow(/styles\.json was changed/);
-    expect(read('.mermade/layouts/chat.json')).toBe(LAYOUT);
+    const block = SAVED.replace('0,16', '32,16');
+    const base = { block: SAVED, styles };
+    await expect(save({ block, base, styles: '{"version":1}' })).rejects.toThrow(/styles\.json was changed/);
+    expect(read('README.md')).toBe(DOC.replace(FLOW, SAVED));
     // Someone else's change is no problem if this save leaves the styles alone.
-    await save({ ...next, styles });
+    await save({ block, base, styles });
     expect(read('.mermade/styles.json')).toBe('{ "version": 1 }');
-    await expect(save({ base: next.base, source: NAMED, styles: '{"version":1,"colors":{"canvas":"x"}}' })).rejects.toThrow(
-      /hex/,
-    );
+    await expect(
+      save({ block: SAVED, base: { block, styles }, styles: '{"version":1,"colors":{"canvas":"x"}}' }),
+    ).rejects.toThrow(/hex/);
   });
 
   it('does not write through a link', async () => {
     mkdirSync(path('.mermade'));
     writeFileSync(path('target.json'), '{ "version": 1 }');
     symlinkSync(path('target.json'), path('.mermade/styles.json'));
-    const base = { source: FLOW, styles: '{ "version": 1 }' };
+    const base = { block: FLOW, styles: '{ "version": 1 }' };
     await expect(save({ base, styles: '{"version":1}' })).rejects.toThrow(/is a link/);
     expect(read('target.json')).toBe('{ "version": 1 }');
-    expect(existsSync(path('.mermade/layouts/chat.json'))).toBe(false);
+    expect(read('README.md')).toBe(DOC);
   });
 
   it('refuses files that are not UTF-8', async () => {
@@ -131,9 +130,9 @@ describe('Repository', () => {
     const above = '```mermaid\ngraph TD\n```\n';
     writeFileSync(path('README.md'), above + DOC);
     expect(await save()).toMatchObject({ index: 1 });
-    expect(read('README.md')).toBe(above + DOC.replace(FLOW, NAMED));
+    expect(read('README.md')).toBe(above + DOC.replace(FLOW, SAVED));
     writeFileSync(path('README.md'), above + DOC + DOC);
-    await expect(save({ layout: LAYOUT })).rejects.toThrow(/was changed/);
+    await expect(save()).rejects.toThrow(/was changed/);
   });
 
   it('prefers the text of open files over what is on disk', async () => {
@@ -146,7 +145,7 @@ describe('Repository', () => {
       },
     });
     await save();
-    expect(text).toBe(`new\n${DOC.replace(FLOW, NAMED)}`);
+    expect(text).toBe(`new\n${DOC.replace(FLOW, SAVED)}`);
     expect(read('README.md')).toBe(DOC);
   });
 

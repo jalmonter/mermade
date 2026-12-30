@@ -29,16 +29,16 @@ function draw() {
 }
 
 function show(host: HTMLElement, data: string) {
-  const { source, ...files } = JSON.parse(data) as PreviewDiagram;
+  const diagram = JSON.parse(data) as PreviewDiagram;
   const showSource = (error: unknown) => {
     console.error('Mermade:', error);
     const code = document.createElement('pre');
-    code.textContent = source;
+    code.textContent = diagram.block;
     (host.shadowRoot ?? host).replaceChildren(code);
   };
   let unmount = () => {};
   try {
-    unmount = mount(host, { source, ...files, onCrash: showSource });
+    unmount = mount(host, { ...diagram, onCrash: showSource });
   } catch (error) {
     showSource(error);
   }

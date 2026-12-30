@@ -7,20 +7,18 @@ import { openVsCode } from './vscodeWindow.mjs';
 const D = tempFolder('preview');
 const dir = join(D, 'repo');
 const { mermaid } = await loadSample();
-const layoutFile = '.mermade/layouts/chat-flow.json';
-const layout = (x) => JSON.stringify({ version: 3, nodes: { new_order: { position: { x, y: 300 } } }, edges: {} });
+const layout = (x) => `\n  %% mermade layout 1\n  %% @new_order ${x},300`;
 const block = (text) => `\`\`\`mermaid\n${text.trimEnd()}\n\`\`\`\n`;
 makeRepository(dir, {
   'README.md': [
     '# Demo\n\nSome **bold** words.\n',
-    block(`%% mermade: chat-flow\n${mermaid}`),
+    block(mermaid + layout(0)),
     '| a | b |\n|---|---|\n| 1 | 2 |\n',
     block('flowchart LR\n  plain --> drawing'),
-    block('%% mermade: lost\nflowchart LR\n  x --> y'),
+    block('flowchart LR\n  x --> y\n\n  %% mermade layout 1\n  %% @x nonsense'),
     block('sequenceDiagram\n  A->>B: hi'),
     'The end\n',
   ].join('\n'),
-  [layoutFile]: layout(0),
 });
 const { page: p, quit } = await openVsCode(D, dir);
 p.setDefaultTimeout(10_000);
@@ -49,20 +47,20 @@ try {
   let f = await eventually('the preview has a place for the diagram', findPreview);
   let diagram, plain, cards;
   const look = () => {
-    diagram = f.locator('#mermade-name-chat-flow');
-    plain = f.locator('#mermade-number-2');
+    diagram = f.locator('#mermade-1');
+    plain = f.locator('#mermade-2');
     cards = diagram.locator('.react-flow__node');
   };
   look();
   await eventually('draws every card', async () => (await cards.count()) === 8);
   await eventually('and flowcharts that were never saved', async () => (await plain.locator('.react-flow__node').count()) === 2);
-  ok('one place for each flowchart', (await f.locator('.mermade-diagram').count()) === 3);
+  ok('one place for each flowchart', (await f.locator('.mermade-diagram').count()) === 2);
   ok(
     'shows the rest of the file',
     (await f.locator('strong', { hasText: 'bold' }).count()) === 1 && (await f.locator('table').count()) === 1,
   );
-  ok('explains a missing layout', await f.getByText("layouts/lost.json doesn't exist").isVisible());
-  await eventually('VS Code draws the other diagrams', async () => (await f.locator('.mermaid svg').count()) === 1);
+  ok('explains a layout with a mistake', await f.getByText('"@x nonsense" can\'t be read').isVisible());
+  await eventually('VS Code draws the other diagrams', async () => (await f.locator('.mermaid svg').count()) === 2);
   const [canvas, page] = [
     await diagram.locator('.react-flow').evaluate((n) => getComputedStyle(n).backgroundColor),
     // VS Code paints it behind the page.
@@ -86,8 +84,8 @@ try {
   await eventually('follows the text', () => f.getByText('New line').isVisible());
   ok('without drawing the diagram again', await diagram.evaluate((n) => n.sameElement === true));
 
-  writeFileSync(join(dir, layoutFile), layout(-400));
-  // VS Code loads the whole preview again for this.
+  const moved = readme.replace(layout(0), layout(-400));
+  writeFileSync(join(dir, 'README.md'), moved);
   await eventually('follows the layout', async () => {
     f = (await findPreview()) ?? f;
     look();
@@ -95,10 +93,10 @@ try {
   });
   ok('still one diagram', (await diagram.count()) === 1);
 
-  writeFileSync(join(dir, 'README.md'), readme.replace('delivery[', 'extra["Extra"]\n  delivery['));
+  writeFileSync(join(dir, 'README.md'), moved.replace('delivery[', 'extra["Extra"]\n  delivery['));
   await eventually('follows the diagram', async () => (await cards.count()) === 9);
 
-  const files = () => readFileSync(join(dir, 'README.md'), 'utf8') + readFileSync(join(dir, layoutFile), 'utf8');
+  const files = () => readFileSync(join(dir, 'README.md'), 'utf8');
   const saved = files();
   const card = plain.locator('[data-id=drawing]');
   await card.scrollIntoViewIfNeeded();

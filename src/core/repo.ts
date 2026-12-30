@@ -1,3 +1,4 @@
+import { decodeLayout, encodeLayout, joinBlock, splitBlock } from './embed';
 import { format } from './layoutCode';
 import { VERSION } from './migrations';
 import {
@@ -14,35 +15,23 @@ import {
   type Styling,
 } from './styles';
 import { DEFAULT_THEME, isSameTheme, type ThemeName } from './themes';
-import { deserializeLayout, newLayout, type Layout } from './workspace';
+import { deserializeLayout, newLayout, type Layout, type Workspace } from './workspace';
 
-/** Layouts stored in a repository's `.mermade` folder, next to Markdown files with named diagrams. */
+/** Diagrams in a repository: each block holds its own layout, and `.mermade/styles.json` holds what they share. */
 
 export const STYLES_PATH = '.mermade/styles.json';
-export const layoutPath = (name: string) => `.mermade/layouts/${name}.json`;
-
-export const NAME_RULE = /^[a-z0-9][a-z0-9-]{0,63}$/;
-
-/** The name given in a `%% mermade: name` comment. Names become file names, so only safe characters count. */
-export function diagramName(source: string): string | undefined {
-  return /^[ \t]*%%[ \t]*mermade:[ \t]*([a-z0-9][a-z0-9-]{0,63})[ \t]*\r?$/m.exec(source)?.[1];
-}
-
-/** Adds a name to a source that has none. Front matter has to stay first. */
-export function withName(source: string, name: string): string {
-  if (diagramName(source)) return source;
-  const frontMatter = /^\s*---\r?\n[\s\S]*?\n---[ \t]*\r?\n/.exec(source)?.[0] ?? '';
-  return `${frontMatter}%% mermade: ${name}\n${source.slice(frontMatter.length)}`;
-}
 
 export type SharedStyles = Pick<Layout, 'theme' | 'colors' | 'styles'>;
 
 /** Reads the contents of `.mermade/styles.json`, if the repository has one. */
 export function readSharedStyles(json?: string): SharedStyles {
   if (json === undefined) return {};
-  return readFile(STYLES_PATH, json, ({ version, theme, colors, styles }) =>
-    deserializeLayout({ version, theme, colors, styles, diagramId: 'shared', nodes: {}, edges: {} }),
-  );
+  return explain(STYLES_PATH, () => {
+    const raw: unknown = JSON.parse(json);
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new Error('it must contain an object');
+    const { version, theme, colors, styles } = raw as Record<string, unknown>;
+    return deserializeLayout({ version, theme, colors, styles, diagramId: 'shared', nodes: {}, edges: {} });
+  });
 }
 
 /** The contents of `.mermade/styles.json`. */
@@ -99,8 +88,8 @@ export function completeStyle(name: string, styling: Styling): CardStyle {
 // So saving again doesn't reorder the file.
 const sorted = (styles: CustomStyles) => Object.fromEntries([...styles].sort(([a], [b]) => (a < b ? -1 : 1)));
 
-/** The contents of a diagram's layout file. Styles and colors that match the shared ones are left out. */
-export function layoutFile(layout: Layout, repositoryStyles: SharedStyles): string {
+/** What has to be saved with a diagram, as plain data. Styles and colors that match the shared ones are left out. */
+export function ownLayout(layout: Layout, repositoryStyles: SharedStyles) {
   const { grid, theme, styles, nodes, edges } = layout;
   const shared = sharedFor(repositoryStyles, theme);
   const ownColors = changedColors(layout, shared);
@@ -116,8 +105,7 @@ export function layoutFile(layout: Layout, repositoryStyles: SharedStyles): stri
       : styles!.get(name)!;
     if (Object.keys(own).length > 0) ownStyles.set(name, isStyle(name) ? own : { base, ...own });
   }
-  const content = {
-    version: VERSION,
+  return {
     grid,
     // The default is written too, when the repository uses another theme.
     theme: isSameTheme(theme, repositoryStyles.theme) ? undefined : (theme ?? DEFAULT_THEME),
@@ -126,24 +114,28 @@ export function layoutFile(layout: Layout, repositoryStyles: SharedStyles): stri
     nodes: Object.fromEntries(nodes),
     edges: Object.fromEntries(edges),
   };
-  return `${format(content)}\n`;
+}
+
+/** The text of a Mermaid block: the diagram, followed by its layout. */
+export function writeBlock({ mermaid, layout }: Workspace, shared: SharedStyles = {}): string {
+  return joinBlock(mermaid, encodeLayout(ownLayout(layout, shared)));
 }
 
 /**
- * Combines a diagram's layout file with the repository's shared styles. The diagram's own values win.
- * Without a layout file, every node is placed automatically.
- * Throws an Error that names the file if either one isn't valid.
+ * Reads a Mermaid block. Without a saved layout, every card is placed automatically.
+ * Throws an Error with a readable message if the layout isn't valid.
  */
-export function readRepoLayout(name: string, layoutJson?: string, stylesJson?: string): Layout {
-  const layout =
-    layoutJson === undefined
-      ? { ...newLayout(), diagramId: name }
-      : readFile(layoutPath(name), layoutJson, (raw) => deserializeLayout({ ...raw, diagramId: name }));
-  // Each reader has a different screen, so the diagram is always fitted instead.
-  delete layout.viewport;
-  if (stylesJson === undefined) return layout;
+export function readBlock(text: string, shared: SharedStyles = {}): Workspace {
+  const { source, layout } = splitBlock(text);
+  if (layout === undefined) return { mermaid: source, layout: withShared(newLayout(), shared) };
+  const { diagramId } = newLayout();
+  const own = explain('The saved layout', () => deserializeLayout({ ...decodeLayout(layout), diagramId }));
+  return { mermaid: source, layout: withShared(own, shared) };
+}
 
-  const all = readSharedStyles(stylesJson);
+/** Adds the repository's shared styles to a diagram's own layout, which wins. */
+export function withShared(layout: Layout, all: SharedStyles): Layout {
+  if (!all.theme && !all.colors && !all.styles) return layout;
   const theme = layout.theme ?? all.theme;
   const shared = sharedFor(all, theme);
   const styles = new Map(shared.styles);
@@ -151,13 +143,11 @@ export function readRepoLayout(name: string, layoutJson?: string, stylesJson?: s
   return { ...layout, theme, colors: mergeColors(shared.colors, layout.colors), styles };
 }
 
-function readFile(path: string, json: string, read: (raw: Record<string, unknown>) => Layout): Layout {
+function explain<T>(what: string, read: () => T): T {
   try {
-    const raw: unknown = JSON.parse(json);
-    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new Error('it must contain an object');
-    return read(raw as Record<string, unknown>);
+    return read();
   } catch (error) {
-    throw new Error(`${path}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    throw new Error(`${what}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }
 }
 

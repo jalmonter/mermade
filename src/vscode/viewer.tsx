@@ -2,12 +2,13 @@ import { ReactFlowProvider, useReactFlow, useViewportStore } from '@xyflow/react
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { containerRects } from '../core/geometry';
-import { readRepoLayout } from '../core/repo';
+import { readBlock, readSharedStyles } from '../core/repo';
 import { WorkspaceStore, type WorkspaceState } from '../core/store';
 import type { Rect } from '../core/workspace';
 import { usePageMode } from '../ui/usePageMode';
 import type { PageMode } from '../core/styles';
 import { Canvas, type Selection } from '../ui/Canvas';
+import type { PreviewDiagram } from './messages';
 import css from './viewer.css?inline';
 
 const NOTHING: Selection = { nodes: new Set(), edges: new Set() };
@@ -24,19 +25,14 @@ const BUTTON_COLORS: Record<PageMode, string> = {
   dark: 'border-slate-600 bg-[#0b0d12] text-slate-200 hover:bg-slate-800',
 };
 
-export interface Options {
-  source: string;
-  /** Without one, every card is placed automatically. */
-  layout?: string;
-  styles?: string;
-  name: string;
+export interface Options extends PreviewDiagram {
   onCrash: (error: unknown) => void;
 }
 
 /** Draws a diagram inside `host`, isolated from the page's styles. Throws if the diagram or its files aren't valid. */
 export function mount(host: HTMLElement, options: Options): () => void {
-  const layout = readRepoLayout(options.name, options.layout, options.styles);
-  const open = () => new WorkspaceStore({ mermaid: options.source, layout });
+  const workspace = readBlock(options.block, readSharedStyles(options.styles));
+  const open = () => new WorkspaceStore(workspace);
   const [error] = open().getState().errors;
   if (error) throw new Error(`line ${error.line}: ${error.message}`);
 

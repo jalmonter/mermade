@@ -3,8 +3,8 @@
 Arrange and style the Mermaid flowcharts in your Markdown files, right in VS Code.
 
 Mermaid places everything for you, which often isn't what you want. Mermade lets you drag cards, route arrows, and change
-styles. The text stays plain Mermaid in your Markdown, and the layout is saved next to it, in your repository. Anyone
-without Mermade still sees a normal Mermaid diagram.
+styles. The layout is saved with the diagram, as comments inside its Mermaid block. Anyone without Mermade still sees a
+normal Mermaid diagram.
 
 ![The Mermade editor, with a flowchart's Mermaid text on the left and its cards arranged on a canvas](https://raw.githubusercontent.com/jalmonter/mermade/main/docs/editor-light.png)
 
@@ -42,23 +42,24 @@ without Mermade still sees a normal Mermaid diagram.
 
 ## What it saves
 
-Saving adds a name to the diagram, and writes its layout to a `.mermade` folder at the top of the repository:
+Saving adds the layout to the end of the Mermaid block, as comments that Mermaid ignores:
 
 ````markdown
 ```mermaid
-%% mermade: chat-flow
 flowchart LR
-  a --> b
+  a["Order"] --> b["Payment"]
+
+  %% mermade layout 1
+  %% @a 0,16 160x80 icon=user
+  %% @b 256,16 160x80
 ```
 ````
 
-```
-.mermade/
-  layouts/chat-flow.json
-  styles.json              optional colors and styles for every diagram
-```
+There is one line for each card, and one for each arrow you changed. The layout goes wherever the block goes, so you can copy
+a diagram to another file. The editor hides these lines from the diagram's text.
 
-Commit both along with your Markdown. Outside a Git repository, the folder goes next to the Markdown file.
+Colors and styles that you use for all diagrams are saved in `.mermade/styles.json`, at the top of the repository or next to
+the Markdown file outside one. Commit that file too.
 
 ## Good to know
 
