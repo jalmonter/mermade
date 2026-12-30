@@ -37,6 +37,34 @@ it and press `F5` again.
 | `src/vscode` | The VS Code extension, with its Markdown preview |
 | `e2e` | Browser tests |
 
+This is how the parts work together:
+
+```mermaid
+%% mermade: inside-mermade
+flowchart LR
+  subgraph repo["Your repository"]
+    text["Markdown file<br/>[Mermaid text]"]:::pillCard
+    saved[".mermade/<br/>[Layout] [Styles]"]:::slotCard
+  end
+  subgraph core["src/core"]
+    edits["Text edits<br/>Change a few characters,<br/>then check the result"]:::accentCard
+    parser["Parser<br/>Finds cards and arrows"]:::mainCard
+    store["Store<br/>Text, layout, and undo"]:::mainCard
+  end
+  canvas["Canvas<br/>Drag, type, connect"]:::plainCard
+
+  text --> parser
+  parser --> store
+  saved <-- "Positions and styles" --> store
+  store <-- "Moves" --> canvas
+  canvas -- "New text" --> edits
+  edits --> text
+```
+
+Moving a card only changes the layout. Renaming, adding, or connecting cards changes the Mermaid text, which is then read
+again like any other text. Cards without a saved position are placed automatically. In VS Code, the files only change when
+you save.
+
 Some rules matter more than the rest:
 
 - **The Mermaid text belongs to its author.** An edit on the canvas replaces the smallest part it can. The result is read
