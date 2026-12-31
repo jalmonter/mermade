@@ -74,7 +74,8 @@ flowchart LR
 
 A diagram's layout is saved in comments at the end of its Mermaid block, which `src/core/embed.ts` reads and writes. Moving a
 card only changes its line there. Renaming, adding, or connecting cards changes the Mermaid text itself, which is then read
-again like any other text. Cards without a saved position are placed automatically. In VS Code, the files only change when
+again like any other text. Cards without a saved position are placed automatically. `src/core/route.ts` decides where arrows
+and their labels go. In VS Code, the files only change when
 you save.
 
 Some rules matter more than the rest:

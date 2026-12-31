@@ -2,8 +2,14 @@
 
 ## Unreleased
 
+- Arrows go around cards instead of behind them, and arrows between the same two cards no longer cover each other.
+- The middle of an arrow can be moved. Diagrams that use this need this version of Mermade to open, and so does
+  `.mermade/styles.json` once this version has changed it.
+- Arrow labels move along their arrow to where they can be read, unless you placed them.
 - Cards have dark colors on dark pages. Card styles with colors of your own look the same as before.
 - Cards with a style keep their Mermaid shape, such as a database or a decision. Pill cards and slot cards stay rectangles.
+- Arrows reach the outline of slanted shapes, and no longer have small kinks between cards that are close together.
+- The panel for an arrow says when a shift is too large for its side.
 
 ## 0.2.1
 

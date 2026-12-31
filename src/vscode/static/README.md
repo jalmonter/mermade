@@ -29,7 +29,8 @@ normal Mermaid diagram.
   to rename, ungroup or delete it.
 - **Preview the whole file:** VS Code's Markdown preview draws your flowcharts with their saved layouts. Drag cards to look
   around, which saves nothing, or right-click a diagram to edit it.
-- **Drag and snap:** move cards on a grid, and choose where each arrow starts and ends.
+- **Drag and snap:** move cards on a grid. Arrows go around cards by themselves, and you can choose where each one starts,
+  turns and ends.
 - **Edit both ways:** change the diagram on the canvas or in its text, with one shared undo.
 - **Themes and styles:** pick one of seven themes, change colors and card styles, and use them for every diagram in the
   repository. Diagrams have separate colors for light and dark pages. Once you choose your own colors for a card style, it
@@ -59,6 +60,17 @@ flowchart LR
 
 There is one line for each card, and one for each arrow you changed. The layout goes wherever the block goes, so you can copy
 a diagram to another file. The editor hides these lines from the diagram's text.
+
+Each card's line has its top left corner, its size if you set one, and its icon. Lines for arrows look like this:
+
+| In an arrow's line | What it does |
+| :--- | :--- |
+| `right>left` | The sides where it starts and ends. Either can be left out. |
+| `right-26>left+6` | The same, with each end shifted along its side, right or down. It stops before the corners. |
+| `lane=40` | Moves its middle stretch right or down. Lines with a lane need `%% mermade layout 2`. |
+| `label=0,-18` | Moves its label right and down, from the middle of the arrow. |
+
+Arrows without a line choose their own sides, go around cards, and keep apart from others between the same two cards.
 
 Mermade only looks between `%% mermade layout` and `%% mermade end`, so your own comments are safe anywhere else. If you
 leave one between those lines, saving moves it above them.

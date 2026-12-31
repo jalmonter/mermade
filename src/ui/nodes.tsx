@@ -2,11 +2,12 @@ import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { CardContent } from '../core/cardText';
 import { type CardLook, type Slot, type StyleName } from '../core/styles';
+import { outline, type DrawnShape } from '../core/outline';
 import type { MermaidLook, Shape } from '../core/shapes';
 import type { HandleSide, Size } from '../core/workspace';
 import { Icon } from './icons';
 import { InlineText, type Editing, type FinishEdit } from './InlineText';
-import { outline, SHAPE_LAYOUT, ShapeOutline, type DrawnShape } from './shapes';
+import { SHAPE_LAYOUT, ShapeOutline } from './shapes';
 
 export type CardData = CardContent & {
   /** The kind of card, which decides what it contains. */

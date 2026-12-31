@@ -21,9 +21,9 @@ import { align, boundsOf, distribute, guidesFor, pull, type Alignment, type Arra
 import { previewNode } from '../core/build';
 import { dropTargets, groupAt, startOfDrag, type Drag } from '../core/drop';
 import { groupsAround, nodesInGroup } from '../core/groups';
-import { clampOffset, containerRects, DEFAULT_GRID, overlaps, pickHandles, snapCenter } from '../core/geometry';
+import { cardRects, containerRects, DEFAULT_GRID, overlaps, snapCenter } from '../core/geometry';
 import type { Clip } from '../core/copy';
-import type { Shape } from '../core/shapes';
+import { routeArrows, usualSides } from '../core/route';
 import type { NewCard, WorkspaceState, WorkspaceStore } from '../core/store';
 import { nodeAppearance, registeredStyle, resolveColors, type PageMode } from '../core/styles';
 import { useCanvasColor } from './usePageMode';
@@ -39,9 +39,6 @@ import { nodeTypes, type CardNode, type ContainerNode } from './nodes';
 type CanvasNode = CardNode | ContainerNode;
 
 const MARKER = { type: MarkerType.Arrow, width: 24, height: 24, markerUnits: 'userSpaceOnUse' };
-/** Shapes that arrows can only meet at the middle of a side. */
-const POINTED: ReadonlySet<Shape> = new Set<Shape>(['diamond', 'circle', 'doublecircle']);
-const SELF_LOOP = { source: 'right', target: 'bottom' } as const;
 /** Container IDs are prefixed on the canvas, so they can never clash with node IDs. */
 const CONTAINER = 'subgraph:';
 const PREVIEW = 'preview:';
@@ -400,7 +397,7 @@ export function Canvas({
         if (target === source.id && (!toHandle || toHandle.id === fromHandle?.id)) return;
         const rect = (id: string): Rect => ({ ...layout.nodes.get(id)!.position!, ...sizes.get(id)! });
         const count = graph!.edges.filter((e) => [e.source, e.target].sort().join() === [source.id, target].sort().join()).length;
-        const auto = target === source.id ? SELF_LOOP : pickHandles(rect(source.id), rect(target), count);
+        const auto = usualSides(rect(source.id), rect(target), target === source.id, count);
         // Sides that would be picked anyway stay automatic, so they follow when a card moves.
         const isAuto = !toHandle || (auto.source === fromHandle?.id && auto.target === toHandle.id);
         const sides = { sourceHandle: fromHandle?.id as HandleSide, targetHandle: toHandle?.id as HandleSide };
@@ -749,16 +746,6 @@ function cardNode(n: GraphNode, layout: Layout, mode: PageMode, size: Size | und
   };
 }
 
-function cardRects({ graph, layout, sizes }: WorkspaceState): Map<string, Rect> {
-  const rects = new Map<string, Rect>();
-  for (const { id } of graph?.nodes ?? []) {
-    const position = layout.nodes.get(id)?.position;
-    const size = sizes.get(id);
-    if (position && size) rects.set(id, { ...position, ...size });
-  }
-  return rects;
-}
-
 /** Everything that dragged cards could line up with: other cards, and for a group, other groups. */
 function othersThan(state: WorkspaceState, ids: string[], group?: string): Rect[] {
   const moved = new Set(ids);
@@ -789,23 +776,20 @@ function buildElements(
   if (!graph) return { nodes: [], edges: [] };
 
   const nodeRects = new Map<string, Rect>();
-  const pointed = new Set<string>();
   const cards = graph.nodes.map((n): CardNode => {
     const position = layout.nodes.get(n.id)?.position;
     const size = sizes.get(n.id);
     if (position && size) nodeRects.set(n.id, { ...position, ...size });
     const card = cardNode(n, layout, mode, size, position);
-    if (POINTED.has(card.data.shape)) pointed.add(n.id);
     return { ...card, selected: selection.nodes.has(n.id) };
   });
 
   const canvasIds = new Map(graph.nodes.map((n) => [n.id, n.id]));
-  const endpointRects = new Map(nodeRects);
   const targets = new Set(drag && dropTargets(graph, drag, nodeRects).values());
-  const containers = containerRects(graph, nodeRects).map(({ subgraph, depth, rect: current }): ContainerNode => {
+  const found = containerRects(graph, nodeRects);
+  const containers = found.map(({ subgraph, depth, rect: current }): ContainerNode => {
     const rect = drag?.groups.get(subgraph.id) ?? current;
     canvasIds.set(subgraph.id, containerId(subgraph.id));
-    endpointRects.set(subgraph.id, rect);
     return {
       id: containerId(subgraph.id),
       type: 'container',
@@ -828,19 +812,10 @@ function buildElements(
     };
   });
 
-  const parallel = new Map<string, number>();
+  const groups = found.map((group) => ({ ...group, rect: drag?.groups.get(group.subgraph.id) ?? group.rect }));
   const edges: LabeledEdge[] = [];
-  for (const e of graph.edges) {
-    const source = endpointRects.get(e.source);
-    const target = endpointRects.get(e.target);
-    if (!source || !target || e.stroke === 'invisible') continue;
-    const pair = JSON.stringify([e.source, e.target].sort());
-    const index = parallel.get(pair) ?? 0;
-    parallel.set(pair, index + 1);
-    const saved = layout.edges.get(e.id);
-    const auto = e.source === e.target ? SELF_LOOP : pickHandles(source, target, index);
-    const sourceHandle = saved?.sourceHandle ?? auto.source;
-    const targetHandle = saved?.targetHandle ?? auto.target;
+  for (const route of routeArrows({ graph, edges: layout.edges, styling: layout, cards: nodeRects, groups }).values()) {
+    const { edge: e, source, target } = route;
     const isSelected = selection.edges.has(e.id);
     const color = e.look?.stroke ?? arrow;
     const marker = { ...MARKER, color };
@@ -849,14 +824,13 @@ function buildElements(
       type: 'smoothstep',
       source: canvasIds.get(e.source)!,
       target: canvasIds.get(e.target)!,
-      sourceHandle,
-      targetHandle,
+      sourceHandle: source.side,
+      targetHandle: target.side,
       data: {
         label: e.label,
         labelColor: e.look?.color,
-        labelOffset: saved?.labelOffset,
-        sourceOffset: pointed.has(e.source) ? 0 : clampOffset(saved?.sourceOffset ?? 0, sourceHandle, source),
-        targetOffset: pointed.has(e.target) ? 0 : clampOffset(saved?.targetOffset ?? 0, targetHandle, target),
+        line: route.line,
+        labelShift: route.labelShift,
         onPick: arrows && (() => arrows.onPick(e.id)),
         onEdit: arrows && (() => arrows.onEdit(e.id)),
       },

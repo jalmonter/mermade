@@ -7,7 +7,7 @@
  */
 
 /** Shared by workspaces, layouts, and `.mermade/styles.json`. */
-export const VERSION = 3;
+export const VERSION = 4;
 
 type Raw = Record<string, unknown>;
 export type FileKind = 'workspace' | 'layout';
@@ -24,6 +24,7 @@ const STEPS: Record<number, Partial<Record<FileKind, (raw: Raw) => Raw>>> = {
     },
   },
   // 2: pill text and slot names moved into the Mermaid labels. That needs both files, so `moveTextToLabels` does it.
+  // 3: arrows can have a `lane`. Older files just don't have any.
 };
 
 /** Returns the file in the current version. Throws an Error with a readable message if that isn't possible. */

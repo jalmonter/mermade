@@ -49,6 +49,7 @@
     "@types/vscode": "1.100.0",
     "@vitejs/plugin-react": "^6.4.0",
     "@xyflow/react": "^13.1.0",
+    "@xyflow/system": "1.0.2",
     "codemirror": "^6.0.2",
     "html-to-image": "^2.3.49",
     "oxlint": "1.99.0",

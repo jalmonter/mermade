@@ -5,15 +5,16 @@
  *     %% dark canvas=#101418
  *     %% style teal base=pillCard fill=#008080
  *     %% @card 216,152 208x80 icon=star
- *     %% @card->other#0 right>left+16 label=0,-18
+ *     %% @card->other#0 right>left+16 lane=24 label=0,-18
  *     %% mermade end
  *
  * Only text goes in and out of this file. `workspace.ts` checks what it means.
  */
 
 /** The layout version that each version of these lines holds, so that older ones can be upgraded like any other layout. */
-const HOLDS: Record<number, number> = { 1: 3 };
-const CURRENT = 1;
+const HOLDS: Record<number, number> = { 1: 3, 2: 4 };
+/** Only what needs a newer version is saved with it, so that everyone else can still open the diagram. */
+const versionFor = (edges: unknown) => (entries(edges).some(([, { lane }]) => lane !== undefined) ? 2 : 1);
 
 type Raw = Record<string, unknown>;
 
@@ -55,12 +56,13 @@ const ID = new RegExp(`^@(?:(${STRING})|([^"\\s]+?))(@)?$`);
 const FIELD = new RegExp(`^(?:(${STRING})|([\\w-]+))=(.+)$`);
 const POINT = new RegExp(`^(${NUMBER}),(${NUMBER})$`);
 const SIZE = new RegExp(`^(${NUMBER})?x(${NUMBER})?$`);
+const LANE = new RegExp(`^lane=${NUMBER}$`);
 const ENDS = new RegExp(`^${SIDE}>${SIDE}$`);
 const SLOT = new RegExp(`^([a-z]+)(?::(${NUMBER}))?$`);
 
 /** Takes the layout as plain data, without its version. */
 export function encodeLayout({ grid, theme, colors, styles, nodes, edges }: Raw): string {
-  const lines = [`mermade layout ${CURRENT}${fields({ grid, theme })}`];
+  const lines = [`mermade layout ${versionFor(edges)}${fields({ grid, theme })}`];
   for (const [mode, set] of entries(colors)) lines.push(`${mode}${fields(set)}`);
   for (const [name, style] of entries(styles)) lines.push(`style ${name}${fields(style)}`);
   for (const [id, { position, size, props }] of entries(nodes)) {
@@ -70,11 +72,12 @@ export function encodeLayout({ grid, theme, colors, styles, nodes, edges }: Raw)
     const rest = at + area + fields(props);
     if (rest) lines.push(`@${PLAIN_NODE.test(id) ? id : quote(id)}${rest}`);
   }
-  for (const [id, { type, sourceHandle, targetHandle, sourceOffset, targetOffset, labelOffset }] of entries(edges)) {
+  for (const [id, { type, sourceHandle, targetHandle, sourceOffset, targetOffset, lane, labelOffset }] of entries(edges)) {
     const from = `${sourceHandle ?? ''}${signed(sourceOffset)}`;
     const to = `${targetHandle ?? ''}${signed(targetOffset)}`;
     const label = labelOffset ? ` label=${point(labelOffset as Raw)}` : '';
-    const rest = (from || to ? ` ${from}>${to}` : '') + label + fields({ type });
+    const path = lane === undefined ? '' : ` lane=${short(lane)}`;
+    const rest = (from || to ? ` ${from}>${to}` : '') + path + label + fields({ type });
     // Only arrows with a name of their own need the second @, as in Mermaid.
     if (rest) lines.push(`@${PLAIN_EDGE.test(id) ? id : `${PLAIN_NODE.test(id) ? id : quote(id)}@`}${rest}`);
   }
@@ -147,6 +150,7 @@ function edge(rest: string[], line: string): Raw {
       if (sourceOffset) out.sourceOffset = Number(sourceOffset);
       if (targetOffset) out.targetOffset = Number(targetOffset);
     } else if (label) out.labelOffset = { x: Number(label[1]), y: Number(label[2]) };
+    else if (LANE.test(token)) out.lane = Number(token.slice(5));
     else if (token.startsWith('type=')) Object.assign(out, readFields([token], line));
     else throw unreadable(line);
   }

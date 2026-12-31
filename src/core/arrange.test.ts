@@ -89,7 +89,13 @@ describe('tidying up some cards', () => {
   });
 
   it('frees only the ends of arrows that moved', () => {
-    const sides: EdgeLayout = { sourceHandle: 'top', targetHandle: 'bottom', sourceOffset: 4, labelOffset: { x: 1, y: 2 } };
+    const sides: EdgeLayout = {
+      sourceHandle: 'top',
+      targetHandle: 'bottom',
+      sourceOffset: 4,
+      lane: 9,
+      labelOffset: { x: 1, y: 2 },
+    };
     const store = open(TEXT, PLACES, { 'a->b#0': { ...sides, type: 'straight' }, 'c->d#0': sides });
     keep(store, { ids: new Set(['a', 'b', 'c']) });
     expect(Object.fromEntries(store.getState().layout.edges)).toEqual({

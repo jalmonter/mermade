@@ -1,12 +1,12 @@
 import { Panel, useReactFlow } from '@xyflow/react';
 import { useRef, useState, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { outline } from '../core/outline';
 import type { Shape } from '../core/shapes';
 import type { NewCard } from '../core/store';
 import { baseOf, isStyle, pageLook, STYLES, type CardLook, type PageMode, type StyleName, type Styling } from '../core/styles';
 import type { Point } from '../core/workspace';
 import { GlyphIcon } from './controls';
-import { outline } from './shapes';
 import { STYLE_NAMES } from './StyleEditor';
 
 const SAVED = 'mermade:toolbox';

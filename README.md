@@ -81,6 +81,8 @@ somewhere else. VS Code's Markdown preview then shows the diagram with its saved
 diagram the same look, pick a theme or change a style in the editor and choose **Use for all diagrams**. That is
 saved in `.mermade/styles.json`, which you should commit too.
 
+The [extension's README](src/vscode/static/README.md#what-it-saves) explains the lines of arrows.
+
 ## Edit a diagram in your browser
 
 The [web editor](https://jalmonter.github.io/mermade/) needs no installation. Paste a flowchart into the code panel, arrange it,

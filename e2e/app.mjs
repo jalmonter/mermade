@@ -211,6 +211,21 @@ if (which === 'drag') {
       (await p.getByRole('button', { name: 'Undo' }).isDisabled()),
     await source(),
   );
+  const arrow = p.locator('.react-flow__edge[data-id="stock->delivery#0"]');
+  const path = () => arrow.locator('.react-flow__edge-path').getAttribute('d');
+  const usual = await path();
+  await arrow.dispatchEvent('click');
+  await f('Shift along side').first().fill('900');
+  await settle();
+  ok('a shift that is too large is explained', (await insp.getByRole('status').textContent()).includes("can't shift by 900"));
+  const shifted = await path();
+  await f('Move middle down').fill('10');
+  await settle();
+  ok('the middle of an arrow can be moved', ![usual, shifted].includes(await path()), await path());
+  await undo();
+  await undo();
+  await settle();
+  ok('and the arrow goes back', (await path()) === usual);
   await p.keyboard.press('Escape');
   const eb = await p.evaluate(() => {
     const e = document.querySelector('[data-id="payment->invoice#0"] .react-flow__edge-path');
