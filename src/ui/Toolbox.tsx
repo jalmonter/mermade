@@ -3,7 +3,7 @@ import { useRef, useState, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { Shape } from '../core/shapes';
 import type { NewCard } from '../core/store';
-import { baseOf, isStyle, resolveLook, STYLES, type CardLook, type StyleName, type Styling } from '../core/styles';
+import { baseOf, isStyle, pageLook, STYLES, type CardLook, type PageMode, type StyleName, type Styling } from '../core/styles';
 import type { Point } from '../core/workspace';
 import { GlyphIcon } from './controls';
 import { outline } from './shapes';
@@ -44,12 +44,13 @@ export interface CardPreview {
 
 interface Props {
   styling: Styling;
+  mode: PageMode;
   onAdd: AddCard;
   onPreview: (preview: CardPreview | undefined) => void;
 }
 
 /** Cards to drag onto the canvas, or to click. */
-export function Toolbox({ styling, onAdd, onPreview }: Props) {
+export function Toolbox({ styling, mode, onAdd, onPreview }: Props) {
   const { screenToFlowPosition } = useReactFlow();
   const [isOpen, setIsOpen] = useState(readOpen);
   /** Only while it isn't over the canvas, which shows the card itself. */
@@ -137,7 +138,7 @@ export function Toolbox({ styling, onAdd, onPreview }: Props) {
             onClick={(event) => !wasDragged.current && addInView(tool, event.currentTarget)}
             className="flex h-8.5 w-10 cursor-grab touch-none select-none items-center justify-center rounded text-ink hover:bg-hover focus-visible:outline-2 focus-visible:outline-link active:cursor-grabbing"
           >
-            <Picture tool={tool} styling={styling} />
+            <Picture tool={tool} styling={styling} mode={mode} />
           </button>
         ))}
       </div>
@@ -175,7 +176,7 @@ export function Toolbox({ styling, onAdd, onPreview }: Props) {
             className="pointer-events-none fixed z-50 -translate-1/2 scale-150 opacity-90"
             style={{ left: dragged.at.x, top: dragged.at.y }}
           >
-            <Picture tool={dragged.tool} styling={styling} />
+            <Picture tool={dragged.tool} styling={styling} mode={mode} />
           </div>,
           document.body,
         )}
@@ -194,7 +195,7 @@ function readOpen(): boolean {
   return window.innerWidth >= 768 && window.innerHeight >= 640;
 }
 
-function Picture({ tool: { shape, style }, styling }: { tool: Tool; styling: Styling }) {
+function Picture({ tool: { shape, style }, styling, mode }: { tool: Tool; styling: Styling; mode: PageMode }) {
   const box = shape === 'circle' ? { width: 72, height: 72 } : { width: 104, height: 68 };
   if (shape) {
     const paths =
@@ -211,7 +212,7 @@ function Picture({ tool: { shape, style }, styling }: { tool: Tool; styling: Sty
       </svg>
     );
   }
-  const look = resolveLook(style!, styling);
+  const look = pageLook(style!, styling, mode);
   return (
     <svg viewBox="-4 -4 112 76" className="h-5 w-7.5" aria-hidden>
       <path

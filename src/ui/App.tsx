@@ -213,6 +213,7 @@ export function App({ store, loadProblem, repositoryBar }: AppProps) {
   );
   const inspector = inspected && (
     <Inspector
+      mode={mode}
       key={`${kind}:${inspected.id}`}
       store={store}
       state={state}

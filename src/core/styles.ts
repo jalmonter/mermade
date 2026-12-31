@@ -64,17 +64,55 @@ export function resolveLook(name: string, styling: Styling = {}): CardLook {
   return { ...inheritedLook(name, styling), ...styling.styles?.get(name) };
 }
 
-/** How a node is drawn. An explicit style decides everything. Without one, Mermaid's shape and colors apply. */
+const COLOR_FIELDS = [
+  'fill',
+  'border',
+  'titleColor',
+  'textColor',
+  'pillFill',
+  'pillBorder',
+  'pillText',
+  'slotFill',
+  'slotBorder',
+  'slotHighlight',
+] as const;
+
+/**
+ * The look of a style on one kind of page. Themes have colors for dark pages, but someone's own colors were chosen
+ * to go together, so a style with any of those looks the same everywhere.
+ */
+export function pageLook(name: string, styling: Styling = {}, mode: PageMode = 'light'): CardLook {
+  const look = resolveLook(name, styling);
+  if (mode === 'light' || hasOwnCardColors(name, styling.styles)) return look;
+  const dark = themeOf(styling.theme).darkLooks[baseOf(name, styling.styles)];
+  return { ...look, ...Object.fromEntries(COLOR_FIELDS.map((key) => [key, dark[key]])) };
+}
+
+export const hasOwnCardColors = (name: string, styles?: CustomStyles): boolean =>
+  [name, baseOf(name, styles)].some((one) => COLOR_FIELDS.some((key) => styles?.get(one)?.[key] !== undefined));
+
+/** Pills and slots need a rectangle around them. Other cards can have any of Mermaid's shapes. */
+export const canHaveShape = (base: StyleName): boolean => base !== 'pillCard' && base !== 'slotCard';
+
+/**
+ * How a node is drawn. The colors and border come from its style, or without one, from Mermaid. A style replaces only
+ * Mermaid's rounded corners, so a database still looks like one.
+ */
 export function nodeAppearance(
   node: Pick<GraphNode, 'classNames' | 'shape' | 'look'>,
   styling: Styling = {},
+  mode: PageMode = 'light',
 ): { base: StyleName; look: CardLook; shape: Shape } {
   const { styles } = styling;
   const style = registeredStyle(node, styles);
-  if (style) return { base: baseOf(style, styles), look: resolveLook(style, styling), shape: 'rect' };
+  if (style) {
+    const base = baseOf(style, styles);
+    const shape = canHaveShape(base) && node.shape !== 'round' ? node.shape : 'rect';
+    return { base, look: pageLook(style, styling, mode), shape };
+  }
   const { fill, stroke, strokeWidth, isDashed, color } = node.look ?? {};
   const own = styles?.get('plainCard');
-  const plain = resolveLook('plainCard', styling);
+  const plain = fill || color ? resolveLook('plainCard', styling) : pageLook('plainCard', styling, mode);
   const look: CardLook = {
     ...plain,
     borderStyle: isDashed === undefined ? (own?.borderStyle ?? 'solid') : isDashed ? 'dashed' : 'solid',

@@ -167,8 +167,8 @@ export function Canvas({
   );
 
   const { nodes, edges } = useMemo(
-    () => buildElements(graph, layout, sizes, containerSizes, selection, colors.arrow, drag, pickGroup, arrows),
-    [graph, layout, sizes, containerSizes, selection, colors.arrow, drag, pickGroup, arrows],
+    () => buildElements(graph, mode, layout, sizes, containerSizes, selection, colors.arrow, drag, pickGroup, arrows),
+    [graph, mode, layout, sizes, containerSizes, selection, colors.arrow, drag, pickGroup, arrows],
   );
 
   const [shownNodes, shownEdges] = useMemo(
@@ -180,7 +180,7 @@ export function Canvas({
     const id = PREVIEW + PREVIEW_ID;
     const size = containerSizes.get(id);
     const node: CardNode = {
-      ...cardNode(previewed, layout, size, preview.center),
+      ...cardNode(previewed, layout, mode, size, preview.center),
       id,
       // Centered on the pointer even before its size is known, and on the grid like the card will be.
       position: snapCenter(preview.center, { width: 0, height: 0 }, layout.grid ?? DEFAULT_GRID),
@@ -198,7 +198,7 @@ export function Canvas({
       n.type === 'container' && n.id === target ? { ...n, data: { ...n.data, isTarget: true } } : n,
     );
     return [...others, node];
-  }, [shownNodes, preview, previewed, previewTarget, containerSizes, layout]);
+  }, [shownNodes, preview, previewed, previewTarget, containerSizes, layout, mode]);
 
   useEffect(() => {
     // Without cards it would wait, and then move the first one that is added.
@@ -587,7 +587,12 @@ export function Canvas({
       />
       <Controls showInteractive={false} />
       {isEditable && (
-        <Toolbox styling={layout} onAdd={(card, center, isFree) => add(card, center, { isFree })} onPreview={setPreview} />
+        <Toolbox
+          styling={layout}
+          mode={mode}
+          onAdd={(card, center, isFree) => add(card, center, { isFree })}
+          onPreview={setPreview}
+        />
       )}
       {isEditable && chosenIds.size > 1 && !drag && (
         <Panel position="top-center">
@@ -727,7 +732,7 @@ function groupUnder(state: WorkspaceState, center: Point): string | undefined {
   return state.graph && groupAt(startOfDrag(state.graph, cardRects(state), []).groups, center);
 }
 
-function cardNode(n: GraphNode, layout: Layout, size: Size | undefined, position: Point | undefined): CardNode {
+function cardNode(n: GraphNode, layout: Layout, mode: PageMode, size: Size | undefined, position: Point | undefined): CardNode {
   return {
     id: n.id,
     type: 'card',
@@ -735,7 +740,7 @@ function cardNode(n: GraphNode, layout: Layout, size: Size | undefined, position
     position: position ?? { x: 0, y: 0 },
     data: {
       ...readCard(n, layout),
-      ...nodeAppearance(n, layout),
+      ...nodeAppearance(n, layout, mode),
       box: size,
       size: layout.nodes.get(n.id)?.size,
       placed: position !== undefined,
@@ -771,6 +776,7 @@ const inView = (rects: Rect[], view: Rect) => rects.filter((r) => overlaps(r, vi
 
 function buildElements(
   graph: WorkspaceState['graph'],
+  mode: PageMode,
   layout: WorkspaceState['layout'],
   sizes: WorkspaceState['sizes'],
   containerSizes: ReadonlyMap<string, Size>,
@@ -788,7 +794,7 @@ function buildElements(
     const position = layout.nodes.get(n.id)?.position;
     const size = sizes.get(n.id);
     if (position && size) nodeRects.set(n.id, { ...position, ...size });
-    const card = cardNode(n, layout, size, position);
+    const card = cardNode(n, layout, mode, size, position);
     if (POINTED.has(card.data.shape)) pointed.add(n.id);
     return { ...card, selected: selection.nodes.has(n.id) };
   });

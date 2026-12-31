@@ -1045,7 +1045,7 @@ if (which === 'drag') {
     'style change hits every card using it',
     (await css(card('packing'), 'backgroundColor')) === 'rgb(34, 68, 102)' &&
       (await css(card('checkout'), 'backgroundColor')) === 'rgb(34, 68, 102)' &&
-      (await css(card('payment'), 'backgroundColor')) === 'rgb(255, 248, 240)',
+      (await css(card('payment'), 'backgroundColor')) === 'rgb(42, 31, 23)',
   );
   await f('Border color picker').fill('#00ff88');
   await settle();
@@ -1125,7 +1125,7 @@ if (which === 'drag') {
   ok(
     'editing the styles code applies',
     (await css('.react-flow', 'backgroundColor')) === 'rgb(16, 32, 48)' &&
-      (await css(card('checkout'), 'backgroundColor')) === 'rgb(255, 248, 240)',
+      (await css(card('checkout'), 'backgroundColor')) === 'rgb(42, 31, 23)',
   );
   await p.emulateMedia({ colorScheme: 'light' });
   await settle();
@@ -1340,13 +1340,13 @@ if (which === 'drag') {
   await inspector.getByLabel('Style', { exact: true }).selectOption('mainCard');
   await p.waitForTimeout(300);
   ok(
-    'a Mermade style replaces the shape',
-    (await card('check').getAttribute('data-shape')) === null &&
-      (await style(card('check'), 'backgroundColor')) === 'rgb(255, 248, 240)',
+    'a Mermade style replaces the colors and keeps the shape',
+    (await card('check').getAttribute('data-shape')) === 'diamond' &&
+      (await style(card('check').locator('path').first(), 'fill')) === 'rgb(42, 31, 23)',
   );
   await inspector.getByLabel('Style', { exact: true }).selectOption('');
   await p.waitForTimeout(300);
-  ok('and can be taken off again', (await card('check').getAttribute('data-shape')) === 'diamond');
+  ok('and can be taken off again', (await style(card('check').locator('path').first(), 'fill')) !== 'rgb(42, 31, 23)');
 
   // Square brackets are ordinary text until the card becomes a pill card or slot card.
   await src('flowchart LR\n  mail["Send email<br/>[optional]"] --> pick["Pick<br/>[A] [B]"]');

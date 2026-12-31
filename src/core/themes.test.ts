@@ -20,7 +20,7 @@ const contrast = (a: string, b: string) => {
 };
 
 it.each(THEME_NAMES)('%s is readable', (name) => {
-  const { colors, looks } = THEMES[name];
+  const { colors, looks, darkLooks } = THEMES[name];
   const unreadable: string[] = [];
   const check = (what: string, text: string, background: string, least: number) => {
     if (contrast(text, background) < least) unreadable.push(`${what} ${contrast(text, background).toFixed(2)}`);
@@ -35,8 +35,10 @@ it.each(THEME_NAMES)('%s is readable', (name) => {
       check(`arrow on ${page}`, arrow, page, 3);
     }
   }
-  for (const style of STYLES) {
-    const look = looks[style];
+  for (const [style, look] of STYLES.flatMap((style) => [
+    [style, looks[style]] as const,
+    [`dark ${style}`, darkLooks[style]] as const,
+  ])) {
     check(`${style} title`, look.titleColor, look.fill, 4.5);
     check(`${style} text`, look.textColor, look.fill, 4.5);
     check('pill', look.pillText, look.pillFill, 4.5);
@@ -44,6 +46,9 @@ it.each(THEME_NAMES)('%s is readable', (name) => {
     check('highlighted slot', look.textColor, look.slotHighlight, 4.5);
   }
   expect(unreadable).toEqual([]);
+  // Only the colors, or cards would change size with the page.
+  const { radius, borderWidth, borderStyle } = looks.mainCard;
+  expect(darkLooks.mainCard).toMatchObject({ radius, borderWidth, borderStyle });
 });
 
 const open = (styles?: string, layout?: string) =>

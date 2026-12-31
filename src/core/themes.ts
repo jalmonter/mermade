@@ -7,7 +7,10 @@ export const PAGE = 'page';
 export interface DiagramTheme {
   label: string;
   colors: Record<PageMode, DiagramColors>;
+  /** What saved changes to a style are based on. */
   looks: Record<StyleName, CardLook>;
+  /** For dark pages. Only the colors differ. */
+  darkLooks: Record<StyleName, CardLook>;
 }
 
 type Card = Pick<CardLook, 'fill' | 'border' | 'titleColor' | 'textColor'>;
@@ -50,6 +53,14 @@ const card = (fill: string, border: string, titleColor: string, textColor: strin
 const colors = (arrow: string, label: string): DiagramColors => ({ canvas: PAGE, arrow, label });
 const slots = (slotFill: string, slotBorder: string, slotHighlight: string) => ({ slotFill, slotBorder, slotHighlight });
 
+/** Dark on every page. */
+const midnight = looks({
+  main: card('#1e293b', '#38bdf8', '#f1f5f9', '#cbd5e1'),
+  plain: card('#273449', '#64748b', '#e2e8f0', '#cbd5e1'),
+  accent: card('#172554', '#60a5fa', '#dbeafe', '#bfdbfe'),
+  slots: slots('#0f172a', '#475569', '#075985'),
+});
+
 export const DEFAULT_THEME = 'default';
 
 /** Names are saved in files, so they can't change. */
@@ -63,6 +74,12 @@ export const THEMES = {
       accent: card('#eef4ff', '#6b9be8', '#1f4a94', '#4a5262'),
       slots: slots('#ffffff', '#a4adbb', '#ffe0bd'),
     }),
+    darkLooks: looks({
+      main: card('#2a1f17', '#d9702c', '#fbe9da', '#e2d3c6'),
+      plain: card('#252a33', '#6d7788', '#e3e6ec', '#c6cbd5'),
+      accent: card('#17253f', '#5a8ad6', '#c3d8fb', '#b6bfce'),
+      slots: slots('#14171c', '#6d7788', '#5c3a1c'),
+    }),
   },
   ember: {
     label: 'Ember',
@@ -72,6 +89,12 @@ export const THEMES = {
       plain: card('#f7f8fc', '#abb0b9', '#1c1c1f', '#1f1e20'),
       accent: card('#f1f5ff', '#6b9be8', '#1f4a94', '#414954'),
       slots: slots('#ffffff', '#a9afb8', '#ffe2c0'),
+    }),
+    darkLooks: looks({
+      main: card('#2d2014', '#d9702c', '#fbeedb', '#e4d6c4'),
+      plain: card('#2a2a2e', '#7a7d86', '#ececef', '#cdced3'),
+      accent: card('#1a2540', '#5a8ad6', '#c3d8fb', '#b9c0cb'),
+      slots: slots('#17161a', '#7a7d86', '#5f3d1a'),
     }),
   },
   ocean: {
@@ -83,6 +106,12 @@ export const THEMES = {
       accent: card('#e3f8f4', '#2a9d8f', '#125c53', '#3a5f5a'),
       slots: slots('#ffffff', '#9db3c2', '#b9e0f5'),
     }),
+    darkLooks: looks({
+      main: card('#0f2c3d', '#3a9fd6', '#d3ecfa', '#b5cedd'),
+      plain: card('#1d2830', '#6a8494', '#d9e4ea', '#b9c8d1'),
+      accent: card('#0f312d', '#35b3a3', '#c4efe8', '#b1cdc8'),
+      slots: slots('#0d1a22', '#6a8494', '#1f5673'),
+    }),
   },
   forest: {
     label: 'Forest',
@@ -93,6 +122,12 @@ export const THEMES = {
       accent: card('#fdf5dc', '#c79a2b', '#6b4e0b', '#5f5435'),
       slots: slots('#ffffff', '#aab5a2', '#cfe6bd'),
     }),
+    darkLooks: looks({
+      main: card('#1d2e16', '#6fae52', '#d9edcf', '#bfd1b5'),
+      plain: card('#242a20', '#77846d', '#dfe5da', '#c2cabb'),
+      accent: card('#332a10', '#cfa43a', '#f5e3b0', '#d6cba9'),
+      slots: slots('#141a11', '#77846d', '#35582a'),
+    }),
   },
   grape: {
     label: 'Grape',
@@ -102,6 +137,12 @@ export const THEMES = {
       plain: card('#f6f5fa', '#b3accb', '#3a3450', '#524b69'),
       accent: card('#ffeef6', '#d65a98', '#862556', '#6d4157'),
       slots: slots('#ffffff', '#b3accb', '#dccbfa'),
+    }),
+    darkLooks: looks({
+      main: card('#281d40', '#9670e6', '#e6dbff', '#cabfe2'),
+      plain: card('#26232f', '#7d7596', '#e3e0ec', '#c6c1d3'),
+      accent: card('#3a1a2b', '#dd6ba4', '#ffd3e6', '#dfbccc'),
+      slots: slots('#171320', '#7d7596', '#4b3580'),
     }),
   },
   mono: {
@@ -114,16 +155,19 @@ export const THEMES = {
       slots: slots('#ffffff', '#8a8a8a', '#d0d0d0'),
       radius: 2,
     }),
+    darkLooks: looks({
+      main: card('#242424', '#e0e0e0', '#f2f2f2', '#cfcfcf'),
+      plain: card('#2a2a2a', '#8a8a8a', '#e6e6e6', '#c4c4c4'),
+      accent: card('#333333', '#e0e0e0', '#f2f2f2', '#cccccc'),
+      slots: slots('#161616', '#8a8a8a', '#505050'),
+      radius: 2,
+    }),
   },
   midnight: {
     label: 'Midnight',
     colors: { light: colors('#64748b', '#475569'), dark: colors('#64748b', '#94a3b8') },
-    looks: looks({
-      main: card('#1e293b', '#38bdf8', '#f1f5f9', '#cbd5e1'),
-      plain: card('#273449', '#64748b', '#e2e8f0', '#cbd5e1'),
-      accent: card('#172554', '#60a5fa', '#dbeafe', '#bfdbfe'),
-      slots: slots('#0f172a', '#475569', '#075985'),
-    }),
+    looks: midnight,
+    darkLooks: midnight,
   },
 } satisfies Record<string, DiagramTheme>;
 

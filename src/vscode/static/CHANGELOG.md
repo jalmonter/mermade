@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Cards have dark colors on dark pages. Card styles with colors of your own look the same as before.
+- Cards with a style keep their Mermaid shape, such as a database or a decision. Pill cards and slot cards stay rectangles.
+
 ## 0.2.1
 
 - When choosing Pill card or Slot card turns text in square brackets into a pill or slots, you can keep it as text.

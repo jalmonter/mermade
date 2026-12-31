@@ -14,7 +14,7 @@ export function ThemePicker({ theme, mode, onChange }: Props) {
   return (
     <div role="group" aria-label="Theme" className="grid w-60 grid-cols-3 gap-2">
       {THEME_NAMES.map((name) => {
-        const { label, colors, looks } = themeOf(name);
+        const { label, colors, looks, darkLooks } = themeOf(name);
         const { canvas, arrow } = colors[mode];
         return (
           <button
@@ -30,7 +30,7 @@ export function ThemePicker({ theme, mode, onChange }: Props) {
               style={{ background: canvasColor(canvas) }}
             >
               {(['mainCard', 'accentCard'] as const).map((style, i) => {
-                const { fill, border, radius } = looks[style];
+                const { fill, border, radius } = (mode === 'dark' ? darkLooks : looks)[style];
                 return (
                   <span key={style} className="flex items-center">
                     {i > 0 && <span className="h-px w-2" style={{ background: arrow }} />}
