@@ -1,6 +1,6 @@
 /** The VS Code extension, in a separate VS Code with a temporary profile and a throwaway repository. */
 import { join } from 'node:path';
-import { loadSample, makeRepository, noProblems, ok, OUT as out, tempFolder } from './support.mjs';
+import { KEYS, loadSample, makeRepository, noProblems, ok, OUT as out, tempFolder } from './support.mjs';
 import { openVsCode } from './vscodeWindow.mjs';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
@@ -142,17 +142,17 @@ try {
   await drag('packing', 20, 60);
   await eventually('drag works', async () => (await T('packing')) !== t0 && /Unsaved/.test(await status()), status);
   const t1 = await T('packing');
-  await p.keyboard.press('Meta+z');
+  await p.keyboard.press('ControlOrMeta+z');
   await wait(300);
   await eventually(
     'Cmd+Z undoes one step on the canvas',
     async () => (await T('packing')) === t0 && rd('README.md') === md0,
     async () => [t0, await T('packing')],
   );
-  await p.keyboard.press('Meta+Shift+z');
+  await p.keyboard.press('ControlOrMeta+Shift+z');
   await wait(300);
   await eventually('redo', async () => (await T('packing')) === t1);
-  await p.keyboard.press('Meta+s');
+  await p.keyboard.press('ControlOrMeta+s');
   await settled();
   const withoutLayout = (text) => text.replace(/\n\n  %% mermade layout 1.*(?:\n  %% .*)+/, '');
   await eventually(
@@ -171,7 +171,7 @@ try {
   await eventually('file name shows the text beside it', async () => (await mdTab.count()) === 1 && (await groups.count()) === 2);
   // Type above the diagram in the Markdown, and leave it unsaved.
   await p.locator('.editor-group-container').last().locator('.view-line').first().click();
-  await p.keyboard.press('Meta+ArrowUp');
+  await p.keyboard.press(KEYS.start);
   await p.keyboard.type('Draft ');
   await wait(900);
   await lens.first().click();
@@ -190,7 +190,7 @@ try {
   }
   // The middle of the text can be scrolled out of sight.
   await f.locator('.cm-line').first().click();
-  await f.locator('.cm-content').press('Meta+ArrowDown');
+  await f.locator('.cm-content').press(KEYS.end);
   await p.keyboard.type('\n  delivery --> decode');
   await wait(600);
   await eventually('typing in the page editor', async () => (await f.locator('[data-id=decode]').count()) === 1);
@@ -203,7 +203,7 @@ try {
     async () => [await status(), await alert(), shown.slice(0, 80)],
   );
   await p.locator('.editor-group-container').last().locator('.view-line').first().click();
-  await p.keyboard.press('Meta+s');
+  await p.keyboard.press('ControlOrMeta+s');
   await wait(800);
   await eventually(
     'saving in VS Code writes both edits',
@@ -211,13 +211,13 @@ try {
     async () => rd('README.md').slice(0, 60),
   );
   await p.screenshot({ path: `${out}/vsc-saved.png` });
-  await p.keyboard.press('Meta+z');
+  await p.keyboard.press('ControlOrMeta+z');
   await wait(500);
   // The editor only draws the lines in view, so look at the file.
-  await p.keyboard.press('Meta+s');
+  await p.keyboard.press('ControlOrMeta+s');
   await eventually('VS Code can undo the source change', async () => !rd('README.md').includes('decode'));
-  await p.keyboard.press('Meta+Shift+z');
-  await p.keyboard.press('Meta+s');
+  await p.keyboard.press('ControlOrMeta+Shift+z');
+  await p.keyboard.press('ControlOrMeta+s');
   await eventually('and redo it', async () => rd('README.md').includes('decode'));
   await eventually('with nothing left to save', async () => (await p.locator('.tab.dirty').count()) === 0);
   // Same diagram again: no second tab. Conflict, then reload with a VS Code dialog.

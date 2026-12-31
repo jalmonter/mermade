@@ -1,6 +1,6 @@
 /** The standalone editor. Runs one scenario: `node e2e/app.mjs drag`. */
 import { chromium } from 'playwright-core';
-import { difference, editorText, loadSample, noProblems, ok, OUT as out } from './support.mjs';
+import { KEYS, difference, editorText, loadSample, noProblems, ok, OUT as out } from './support.mjs';
 const which = process.argv[2],
   URL_ = process.env.E2E_URL ?? 'http://127.0.0.1:5199/';
 const b = await chromium.launch({ channel: 'chrome', headless: true });
@@ -20,7 +20,7 @@ const until = async (check) => {
 const placed = () => until(() => p.$$eval('.react-flow__node-card > .opacity-0', (hidden) => hidden.length === 0));
 const src = async (t) => {
   await p.click('.cm-content');
-  await p.keyboard.press('Meta+A');
+  await p.keyboard.press('ControlOrMeta+A');
   await p.evaluate((x) => {
     const d = new DataTransfer();
     d.setData('text/plain', x);
@@ -119,7 +119,7 @@ if (which === 'drag') {
 } else if (which === 'edit') {
   const a = await pos();
   await p.click('.cm-content');
-  await p.keyboard.press('Meta+ArrowDown');
+  await p.keyboard.press(KEYS.end);
   await p.keyboard.type('  new_order -->');
   await p.waitForTimeout(500);
   ok('error banner', await p.locator('[data-testid=syntax-error]').isVisible());
@@ -194,7 +194,7 @@ if (which === 'drag') {
   const X = (t) => +/translate\(([-\d.]+)px/.exec(t)[1];
   ok('arrow key moves one grid step', X(p2.delivery) - X(p1.delivery) === 16, [p1.delivery, p2.delivery]);
   await p.locator('.cm-content').click();
-  await p.keyboard.press('Meta+z');
+  await p.keyboard.press('ControlOrMeta+z');
   await settle();
   ok('Cmd+Z in the editor undoes a canvas move', (await pos()).delivery === p1.delivery);
   await undo();
@@ -227,7 +227,7 @@ if (which === 'drag') {
   await settle();
   await shot('edge');
   await p.click('.cm-content');
-  await p.keyboard.press('Meta+ArrowDown');
+  await p.keyboard.press(KEYS.end);
   await p.keyboard.type('oops -->');
   await p.waitForTimeout(450);
   ok('label locked on syntax error', await f('Label').isDisabled());
@@ -239,7 +239,7 @@ if (which === 'drag') {
     await settle();
   };
   const undoKey = async () => {
-    await p.keyboard.press('Meta+z');
+    await p.keyboard.press('ControlOrMeta+z');
     await settle();
   };
   await insp.getByRole('button', { name: 'Icon Database' }).click();
@@ -421,7 +421,7 @@ if (which === 'drag') {
   ok('arrows can be deleted', !/<-.->/.test(await source()) && (await source()).includes('decision1{'), await source());
   ok('no messages', (await alert()) === '', await alert());
   await p.locator('.cm-content').click();
-  await p.keyboard.press('Meta+ArrowDown');
+  await p.keyboard.press(KEYS.end);
   await p.keyboard.type('  a -->');
   await tool('Accent card').click();
   await settle();
@@ -531,10 +531,10 @@ if (which === 'drag') {
   // Copies.
   await open('flowchart LR\n  a["A"]:::mainCard --> b["B"]');
   await node('a').click();
-  await p.keyboard.press('Meta+a');
+  await p.keyboard.press('ControlOrMeta+a');
   await settle();
   ok('Cmd+A selects every card', (await ids()).join() === 'a,b', await ids());
-  await p.keyboard.press('Meta+d');
+  await p.keyboard.press('ControlOrMeta+d');
   await settle();
   ok('Cmd+D duplicates them with their arrow', (await source()).includes('a2 --> b2') && (await ids()).join() === 'a2,b2', [
     await source(),
@@ -547,19 +547,19 @@ if (which === 'drag') {
   await settle();
   ok('as one step', !(await source()).includes('a2'), await source());
   await node('b').click();
-  await p.keyboard.press('Meta+c');
-  await p.keyboard.press('Meta+v');
+  await p.keyboard.press('ControlOrMeta+c');
+  await p.keyboard.press('ControlOrMeta+v');
   await settle();
   ok('copy and paste', (await source()).includes('b2["B"]'), await source());
-  await p.keyboard.press('Meta+x');
+  await p.keyboard.press('ControlOrMeta+x');
   await settle();
   ok('cut takes it away', !(await source()).includes('b2'), await source());
-  await p.keyboard.press('Meta+v');
+  await p.keyboard.press('ControlOrMeta+v');
   await settle();
   ok('and paste brings it back', (await source()).includes('b2["B"]'), await source());
   await p.locator('.cm-content').click();
-  await p.keyboard.press('Meta+ArrowDown');
-  await p.keyboard.press('Meta+v');
+  await p.keyboard.press(KEYS.end);
+  await p.keyboard.press('ControlOrMeta+v');
   await settle();
   ok('the text editor gets plain Mermaid', (await source()).trimEnd().endsWith('flowchart LR\n  b2["B"]'), await source());
 
@@ -627,7 +627,7 @@ if (which === 'drag') {
   const near = (a, b, by = 14) => Math.abs(a - b) <= by;
   const file = 'flowchart LR\n  a["Web"] --> b["API"]\n  b --> c["Data"]\n  d["Other"]\n';
   await p.locator('.cm-content').click();
-  await p.keyboard.press('Meta+a');
+  await p.keyboard.press('ControlOrMeta+a');
   await p.evaluate((text) => {
     const data = new DataTransfer();
     data.setData('text/plain', text);
@@ -638,7 +638,7 @@ if (which === 'drag') {
   ok('ready', (await node('d').count()) === 1, await source());
 
   await node('a').click();
-  await node('b').click({ modifiers: ['Meta'] });
+  await node('b').click({ modifiers: ['ControlOrMeta'] });
   await settle();
   await shot('groups-select');
   await p.getByRole('button', { name: 'Group 2 cards' }).click();
@@ -810,7 +810,7 @@ if (which === 'drag') {
   await shot('code');
   const at = async (needle) => {
     await p.locator('.cm-line', { hasText: needle }).first().click();
-    await p.keyboard.press('Meta+ArrowRight');
+    await p.keyboard.press(KEYS.lineEnd);
   };
   await at('"position": { "x": 16, "y": 24 }');
   for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowLeft');
@@ -822,7 +822,7 @@ if (which === 'drag') {
     p1.new_order.includes('240px') && Object.keys(p0).every((k) => k === 'new_order' || p0[k] === p1[k]),
     p1.new_order,
   );
-  await p.keyboard.press('Meta+z');
+  await p.keyboard.press('ControlOrMeta+z');
   await settle();
   ok('undo moves the node back', JSON.stringify(await pos()) === JSON.stringify(p0), [p0, await pos()]);
   ok('undo restores the layout text', (await text()) === t0, difference(t0, await text()));
@@ -831,7 +831,7 @@ if (which === 'drag') {
   await settle();
   ok('bad JSON is reported, canvas intact', (await err.isVisible()) && JSON.stringify(await pos()) === JSON.stringify(p0));
   await shot('code-error');
-  await p.keyboard.press('Meta+z');
+  await p.keyboard.press('ControlOrMeta+z');
   await settle();
   ok('undo clears the error', (await err.count()) === 0, await err.allTextContents());
   ok('undo clears the bad text', (await text()) === t0, difference(t0, await text()));
@@ -872,7 +872,7 @@ if (which === 'drag') {
   const pick = async (...ids) => {
     await p.keyboard.press('Escape');
     for (const id of ids)
-      await p.locator(`.react-flow__node[data-id="${id}"]`).click({ modifiers: id === ids[0] ? [] : ['Meta'] });
+      await p.locator(`.react-flow__node[data-id="${id}"]`).click({ modifiers: id === ids[0] ? [] : ['ControlOrMeta'] });
   };
   await src('flowchart LR\n  a["A"] --> b["A much longer title"]\n  b --> c["C"]\n  c --> d["D"]');
   const start = { c: await box('c'), b: await box('b') };
@@ -1116,9 +1116,9 @@ if (which === 'drag') {
   );
   await p.getByRole('tab', { name: 'Styles' }).click();
   await p.locator('.cm-line', { hasText: '"dark": { "canvas"' }).click();
-  await p.keyboard.press('Meta+ArrowRight');
+  await p.keyboard.press(KEYS.lineEnd);
   await p.keyboard.press('Home');
-  await p.keyboard.press('Meta+f');
+  await p.keyboard.press('ControlOrMeta+f');
   await p.keyboard.press('Escape');
   await src('{ "colors": { "dark": { "canvas": "#102030" } }, "styles": {} }');
   await settle();
@@ -1141,10 +1141,10 @@ if (which === 'drag') {
   await src('flowchart LR\n a --> [');
   await settle();
   await p.click('.cm-content');
-  await p.keyboard.press('Meta+f');
+  await p.keyboard.press('ControlOrMeta+f');
   await shot('light-error');
   await p.keyboard.press('Escape');
-  await p.keyboard.press('Meta+z');
+  await p.keyboard.press('ControlOrMeta+z');
   await p.locator('[role=tab]', { hasText: 'Styles' }).click();
   await settle();
   await p.locator('summary', { hasText: 'Theme' }).click();
@@ -1230,7 +1230,7 @@ if (which === 'drag') {
   ok('svg export is plain vector', v.startsWith('<svg') && !v.includes('foreignObject'));
   ok('png export', readFileSync(`${out}/classic-export.png`).readUInt32BE(16) > 1000);
   await p.click('.cm-content');
-  await p.keyboard.press('Meta+ArrowDown');
+  await p.keyboard.press(KEYS.end);
   await p.keyboard.type('  delivery --> decode');
   await p.waitForTimeout(900);
   ok('typing updates the picture', (await pic()).includes('decode'));

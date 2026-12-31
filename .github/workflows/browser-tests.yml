@@ -1,6 +1,6 @@
 name: Browser tests
 
-# These need a Mac, which takes longer and costs more than Linux, so they don't run on every pull request.
+# Slower than the other checks, so they don't run on every pull request.
 on:
   push:
     branches: [main]
@@ -17,7 +17,7 @@ concurrency:
 jobs:
   test:
     name: ${{ matrix.name }}
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -39,9 +39,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install VS Code
         if: ${{ contains(matrix.suites, 'vscode') }}
-        run: brew install --cask visual-studio-code
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/code.deb" https://update.code.visualstudio.com/latest/linux-deb-x64/stable
+          echo 'code code/add-microsoft-repo boolean false' | sudo debconf-set-selections
+          sudo apt-get update
+          sudo apt-get install -y xvfb "$RUNNER_TEMP/code.deb"
       - name: Run the tests
-        run: pnpm test:e2e ${{ matrix.suites }}
+        # VS Code needs a screen, and this is one that only exists in memory.
+        run: xvfb-run -a -s '-screen 0 1280x1024x24' pnpm test:e2e ${{ matrix.suites }}
       - name: Upload screenshots
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

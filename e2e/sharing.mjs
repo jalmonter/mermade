@@ -1,7 +1,7 @@
 /** Shared styles and refused saves in the VS Code extension, in a repository with two diagrams. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { makeRepository, noProblems, ok, OUT as out, tempFolder } from './support.mjs';
+import { KEYS, makeRepository, noProblems, ok, OUT as out, tempFolder } from './support.mjs';
 import { openVsCode } from './vscodeWindow.mjs';
 
 const D = tempFolder('share'),
@@ -124,7 +124,7 @@ try {
   await f.evaluate(() => document.execCommand('copy'));
   await f.evaluate(() => document.execCommand('paste'));
   await eventually('cards can be copied and pasted', async () => (await text()).includes('b2["Store"]'), text);
-  await p.keyboard.press('Meta+d');
+  await p.keyboard.press('ControlOrMeta+d');
   await eventually('and duplicated', async () => (await text()).includes('b3["Store"]'), text);
   await p.keyboard.press('Tab');
   await until(() => f.locator('.react-flow textarea').isVisible());
@@ -142,7 +142,7 @@ try {
 
   const before = rd('README.md');
   await f.locator('.cm-line').first().click();
-  await f.locator('.cm-content').press('Meta+ArrowDown');
+  await f.locator('.cm-content').press(KEYS.end);
   await p.keyboard.type('\n  b -->');
   await save();
   await eventually(
@@ -150,7 +150,7 @@ try {
     async () => (await alert()).includes('syntax error') && rd('README.md') === before,
     messages,
   );
-  await f.locator('.cm-content').press('Meta+ArrowDown');
+  await f.locator('.cm-content').press(KEYS.end);
   await p.keyboard.type(' c');
   await until(() => f.locator('[data-id=c]').isVisible());
   // New cards are measured, and then placed.
@@ -176,10 +176,10 @@ try {
     messages,
   );
 
-  await p.keyboard.press('Meta+p');
+  await p.keyboard.press('ControlOrMeta+p');
   await p.locator('.quick-input-widget input').first().fill('other.md');
   await p.locator('.quick-input-list .monaco-list-row', { hasText: 'other.md' }).first().click();
-  await lens.first().click();
+  await lens.first().click({ timeout: 40_000 });
   f = await editorWith('x');
   const look = async () => [
     await css('[data-id=x] [data-style]', 'borderTopLeftRadius'),

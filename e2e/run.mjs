@@ -41,7 +41,7 @@ const chosen = process.argv.slice(2);
 const unknown = chosen.filter((name) => !Object.hasOwn(suites, name));
 if (unknown.length > 0) throw new Error(`No such test: ${unknown.join(', ')}. Choose from ${Object.keys(suites).join(', ')}.`);
 const missing = {
-  vscode: !findVsCode() && "VS Code wasn't found. Set VSCODE_PATH and VSCODE_COMMAND.",
+  vscode: !findVsCode() && "VS Code wasn't found. Install it, or set VSCODE_PATH.",
 };
 const names = (chosen.length > 0 ? chosen : Object.keys(suites)).filter((name) => {
   if (missing[name]) console.log(`SKIPPED ${name}: ${missing[name]}`);

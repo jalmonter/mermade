@@ -43,7 +43,7 @@ try {
   await p.waitForSelector('.monaco-editor .view-line', { timeout: 30_000 });
   await p.locator('.codelens-decoration a', { hasText: 'Edit layout' }).first().waitFor({ timeout: 20_000 });
   await p.locator('.view-line').first().click();
-  await p.keyboard.press('Meta+Shift+v');
+  await p.keyboard.press('ControlOrMeta+Shift+v');
   let f = await eventually('the preview has a place for the diagram', findPreview);
   let diagram, plain, cards;
   const look = () => {

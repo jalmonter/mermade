@@ -5,7 +5,6 @@ import { findVsCode, ok, ROOT } from './support.mjs';
 
 /** Opens a repository and its README in a separate VS Code, with the extension and a profile inside `D`. */
 export async function openVsCode(D, dir) {
-  const { program: code } = findVsCode();
   mkdirSync(join(D, 'ud/User'), { recursive: true });
   writeFileSync(
     join(D, 'ud/User/settings.json'),
@@ -38,13 +37,15 @@ export async function openVsCode(D, dir) {
     quit();
   }, 150_000);
   app = await _electron.launch({
-    executablePath: code,
+    executablePath: findVsCode(),
     env,
     args: [
       `--user-data-dir=${D}/ud`,
       `--extensions-dir=${D}/ext`,
       `--extensionDevelopmentPath=${join(ROOT, 'dist-vscode')}`,
       '--new-window',
+      // Ubuntu doesn't let programs set up their own sandbox. Only our own files are opened here.
+      ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
       // Reading the shell's settings can be slow, and the message about it covers the page.
       '--force-disable-user-env',
       '--disable-gpu',

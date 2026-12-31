@@ -69,10 +69,17 @@ export async function loadSample() {
   return sample;
 }
 
+const isMac = process.platform === 'darwin';
+/** Keys that move the text cursor, which differ by more than Cmd and Ctrl. */
+export const KEYS = isMac
+  ? { start: 'Meta+ArrowUp', end: 'Meta+ArrowDown', lineEnd: 'Meta+ArrowRight' }
+  : { start: 'Control+Home', end: 'Control+End', lineEnd: 'End' };
+
+/** The path of VS Code's program, on a Mac or on Linux with the official package. */
 export function findVsCode() {
-  const contents = '/Applications/Visual Studio Code.app/Contents';
-  if (process.env.VSCODE_PATH) return { program: process.env.VSCODE_PATH, command: process.env.VSCODE_COMMAND ?? 'code' };
-  if (!existsSync(contents)) return undefined;
-  const program = readdirSync(`${contents}/MacOS`).find((name) => /^(Code|Electron)$/.test(name));
-  return { program: `${contents}/MacOS/${program}`, command: `${contents}/Resources/app/bin/code` };
+  if (process.env.VSCODE_PATH) return process.env.VSCODE_PATH;
+  if (!isMac) return existsSync('/usr/share/code/code') ? '/usr/share/code/code' : undefined;
+  const folder = '/Applications/Visual Studio Code.app/Contents/MacOS';
+  const program = existsSync(folder) && readdirSync(folder).find((name) => /^(Code|Electron)$/.test(name));
+  return program ? join(folder, program) : undefined;
 }

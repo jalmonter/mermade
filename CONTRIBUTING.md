@@ -94,15 +94,16 @@ pnpm check
 This checks the formatting, looks for mistakes, checks the types, and runs the unit tests. `pnpm format` fixes the
 formatting. GitHub runs the same checks on every pull request.
 
-If you changed how something looks or behaves on screen, also run the browser tests if you can. They need a Mac with Chrome
-and VS Code, and take a minute or two:
+If you changed how something looks or behaves on screen, also run the browser tests if you can. They need a Mac or Linux with
+Chrome and VS Code, and take a minute or two:
 
 ```sh
 pnpm test:e2e        # everything
 pnpm test:e2e app    # or one of app, vscode
 ```
 
-Their screenshots go in `e2e/output`. Without a Mac, say so in the pull request, and a maintainer will run them.
+Their screenshots go in `e2e/output`. On Linux without a screen, put `xvfb-run -a -s '-screen 0 1280x1024x24'` in front. If you
+can't run them, say so in the pull request, and a maintainer will.
 
 ## Open a pull request
 
