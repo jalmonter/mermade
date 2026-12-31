@@ -103,7 +103,7 @@ pnpm test:e2e app    # or one of app, vscode
 ```
 
 Their screenshots go in `e2e/output`. On Linux without a screen, put `xvfb-run -a -s '-screen 0 1280x1024x24'` in front. If you
-can't run them, say so in the pull request, and a maintainer will.
+can't run them, GitHub does it on your pull request.
 
 ## Open a pull request
 

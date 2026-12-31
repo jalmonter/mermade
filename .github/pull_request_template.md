@@ -9,4 +9,3 @@
 - [ ] `pnpm check` passes
 - [ ] There is a test for this change
 - [ ] The README files still match
-- [ ] I ran `pnpm test:e2e`, or it doesn't apply, or I can't run it here
