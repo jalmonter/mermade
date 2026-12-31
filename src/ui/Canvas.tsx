@@ -21,9 +21,9 @@ import { align, boundsOf, distribute, guidesFor, pull, type Alignment, type Arra
 import { previewNode } from '../core/build';
 import { dropTargets, groupAt, startOfDrag, type Drag } from '../core/drop';
 import { groupsAround, nodesInGroup } from '../core/groups';
-import { clampOffset, containerRects, DEFAULT_GRID, overlaps, pickHandles, snapCenter } from '../core/geometry';
+import { cardRects, containerRects, DEFAULT_GRID, overlaps, snapCenter } from '../core/geometry';
 import type { Clip } from '../core/copy';
-import type { Shape } from '../core/shapes';
+import { routeArrows, usualSides } from '../core/route';
 import type { NewCard, WorkspaceState, WorkspaceStore } from '../core/store';
 import { nodeAppearance, registeredStyle, resolveColors, type PageMode } from '../core/styles';
 import { useCanvasColor } from './usePageMode';
@@ -39,9 +39,6 @@ import { nodeTypes, type CardNode, type ContainerNode } from './nodes';
 type CanvasNode = CardNode | ContainerNode;
 
 const MARKER = { type: MarkerType.Arrow, width: 24, height: 24, markerUnits: 'userSpaceOnUse' };
-/** Shapes that arrows can only meet at the middle of a side. */
-const POINTED: ReadonlySet<Shape> = new Set<Shape>(['diamond', 'circle', 'doublecircle']);
-const SELF_LOOP = { source: 'right', target: 'bottom' } as const;
 /** Container IDs are prefixed on the canvas, so they can never clash with node IDs. */
 const CONTAINER = 'subgraph:';
 const PREVIEW = 'preview:';
@@ -167,8 +164,8 @@ export function Canvas({
   );
 
   const { nodes, edges } = useMemo(
-    () => buildElements(graph, layout, sizes, containerSizes, selection, colors.arrow, drag, pickGroup, arrows),
-    [graph, layout, sizes, containerSizes, selection, colors.arrow, drag, pickGroup, arrows],
+    () => buildElements(graph, mode, layout, sizes, containerSizes, selection, colors.arrow, drag, pickGroup, arrows),
+    [graph, mode, layout, sizes, containerSizes, selection, colors.arrow, drag, pickGroup, arrows],
   );
 
   const [shownNodes, shownEdges] = useMemo(
@@ -180,7 +177,7 @@ export function Canvas({
     const id = PREVIEW + PREVIEW_ID;
     const size = containerSizes.get(id);
     const node: CardNode = {
-      ...cardNode(previewed, layout, size, preview.center),
+      ...cardNode(previewed, layout, mode, size, preview.center),
       id,
       // Centered on the pointer even before its size is known, and on the grid like the card will be.
       position: snapCenter(preview.center, { width: 0, height: 0 }, layout.grid ?? DEFAULT_GRID),
@@ -198,7 +195,7 @@ export function Canvas({
       n.type === 'container' && n.id === target ? { ...n, data: { ...n.data, isTarget: true } } : n,
     );
     return [...others, node];
-  }, [shownNodes, preview, previewed, previewTarget, containerSizes, layout]);
+  }, [shownNodes, preview, previewed, previewTarget, containerSizes, layout, mode]);
 
   useEffect(() => {
     // Without cards it would wait, and then move the first one that is added.
@@ -400,7 +397,7 @@ export function Canvas({
         if (target === source.id && (!toHandle || toHandle.id === fromHandle?.id)) return;
         const rect = (id: string): Rect => ({ ...layout.nodes.get(id)!.position!, ...sizes.get(id)! });
         const count = graph!.edges.filter((e) => [e.source, e.target].sort().join() === [source.id, target].sort().join()).length;
-        const auto = target === source.id ? SELF_LOOP : pickHandles(rect(source.id), rect(target), count);
+        const auto = usualSides(rect(source.id), rect(target), target === source.id, count);
         // Sides that would be picked anyway stay automatic, so they follow when a card moves.
         const isAuto = !toHandle || (auto.source === fromHandle?.id && auto.target === toHandle.id);
         const sides = { sourceHandle: fromHandle?.id as HandleSide, targetHandle: toHandle?.id as HandleSide };
@@ -587,7 +584,12 @@ export function Canvas({
       />
       <Controls showInteractive={false} />
       {isEditable && (
-        <Toolbox styling={layout} onAdd={(card, center, isFree) => add(card, center, { isFree })} onPreview={setPreview} />
+        <Toolbox
+          styling={layout}
+          mode={mode}
+          onAdd={(card, center, isFree) => add(card, center, { isFree })}
+          onPreview={setPreview}
+        />
       )}
       {isEditable && chosenIds.size > 1 && !drag && (
         <Panel position="top-center">
@@ -727,7 +729,7 @@ function groupUnder(state: WorkspaceState, center: Point): string | undefined {
   return state.graph && groupAt(startOfDrag(state.graph, cardRects(state), []).groups, center);
 }
 
-function cardNode(n: GraphNode, layout: Layout, size: Size | undefined, position: Point | undefined): CardNode {
+function cardNode(n: GraphNode, layout: Layout, mode: PageMode, size: Size | undefined, position: Point | undefined): CardNode {
   return {
     id: n.id,
     type: 'card',
@@ -735,23 +737,13 @@ function cardNode(n: GraphNode, layout: Layout, size: Size | undefined, position
     position: position ?? { x: 0, y: 0 },
     data: {
       ...readCard(n, layout),
-      ...nodeAppearance(n, layout),
+      ...nodeAppearance(n, layout, mode),
       box: size,
       size: layout.nodes.get(n.id)?.size,
       placed: position !== undefined,
     },
     measured: size,
   };
-}
-
-function cardRects({ graph, layout, sizes }: WorkspaceState): Map<string, Rect> {
-  const rects = new Map<string, Rect>();
-  for (const { id } of graph?.nodes ?? []) {
-    const position = layout.nodes.get(id)?.position;
-    const size = sizes.get(id);
-    if (position && size) rects.set(id, { ...position, ...size });
-  }
-  return rects;
 }
 
 /** Everything that dragged cards could line up with: other cards, and for a group, other groups. */
@@ -771,6 +763,7 @@ const inView = (rects: Rect[], view: Rect) => rects.filter((r) => overlaps(r, vi
 
 function buildElements(
   graph: WorkspaceState['graph'],
+  mode: PageMode,
   layout: WorkspaceState['layout'],
   sizes: WorkspaceState['sizes'],
   containerSizes: ReadonlyMap<string, Size>,
@@ -783,23 +776,20 @@ function buildElements(
   if (!graph) return { nodes: [], edges: [] };
 
   const nodeRects = new Map<string, Rect>();
-  const pointed = new Set<string>();
   const cards = graph.nodes.map((n): CardNode => {
     const position = layout.nodes.get(n.id)?.position;
     const size = sizes.get(n.id);
     if (position && size) nodeRects.set(n.id, { ...position, ...size });
-    const card = cardNode(n, layout, size, position);
-    if (POINTED.has(card.data.shape)) pointed.add(n.id);
+    const card = cardNode(n, layout, mode, size, position);
     return { ...card, selected: selection.nodes.has(n.id) };
   });
 
   const canvasIds = new Map(graph.nodes.map((n) => [n.id, n.id]));
-  const endpointRects = new Map(nodeRects);
   const targets = new Set(drag && dropTargets(graph, drag, nodeRects).values());
-  const containers = containerRects(graph, nodeRects).map(({ subgraph, depth, rect: current }): ContainerNode => {
+  const found = containerRects(graph, nodeRects);
+  const containers = found.map(({ subgraph, depth, rect: current }): ContainerNode => {
     const rect = drag?.groups.get(subgraph.id) ?? current;
     canvasIds.set(subgraph.id, containerId(subgraph.id));
-    endpointRects.set(subgraph.id, rect);
     return {
       id: containerId(subgraph.id),
       type: 'container',
@@ -822,19 +812,10 @@ function buildElements(
     };
   });
 
-  const parallel = new Map<string, number>();
+  const groups = found.map((group) => ({ ...group, rect: drag?.groups.get(group.subgraph.id) ?? group.rect }));
   const edges: LabeledEdge[] = [];
-  for (const e of graph.edges) {
-    const source = endpointRects.get(e.source);
-    const target = endpointRects.get(e.target);
-    if (!source || !target || e.stroke === 'invisible') continue;
-    const pair = JSON.stringify([e.source, e.target].sort());
-    const index = parallel.get(pair) ?? 0;
-    parallel.set(pair, index + 1);
-    const saved = layout.edges.get(e.id);
-    const auto = e.source === e.target ? SELF_LOOP : pickHandles(source, target, index);
-    const sourceHandle = saved?.sourceHandle ?? auto.source;
-    const targetHandle = saved?.targetHandle ?? auto.target;
+  for (const route of routeArrows({ graph, edges: layout.edges, styling: layout, cards: nodeRects, groups }).values()) {
+    const { edge: e, source, target } = route;
     const isSelected = selection.edges.has(e.id);
     const color = e.look?.stroke ?? arrow;
     const marker = { ...MARKER, color };
@@ -843,14 +824,13 @@ function buildElements(
       type: 'smoothstep',
       source: canvasIds.get(e.source)!,
       target: canvasIds.get(e.target)!,
-      sourceHandle,
-      targetHandle,
+      sourceHandle: source.side,
+      targetHandle: target.side,
       data: {
         label: e.label,
         labelColor: e.look?.color,
-        labelOffset: saved?.labelOffset,
-        sourceOffset: pointed.has(e.source) ? 0 : clampOffset(saved?.sourceOffset ?? 0, sourceHandle, source),
-        targetOffset: pointed.has(e.target) ? 0 : clampOffset(saved?.targetOffset ?? 0, targetHandle, target),
+        line: route.line,
+        labelShift: route.labelShift,
         onPick: arrows && (() => arrows.onPick(e.id)),
         onEdit: arrows && (() => arrows.onEdit(e.id)),
       },

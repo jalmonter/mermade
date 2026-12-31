@@ -134,6 +134,7 @@ export function tidy(
       delete next.targetHandle;
       delete next.targetOffset;
     }
+    if (source || target) delete next.lane;
     if (source && target) delete next.labelOffset;
     if (Object.keys(next).length > 0) edges.set(id, next);
   }

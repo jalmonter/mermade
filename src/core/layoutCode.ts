@@ -30,7 +30,7 @@ export class LayoutCodeError extends Error {
 
 const TOP_KEYS = ['grid', 'nodes', 'edges'];
 const NODE_KEYS = ['position', 'size', 'props'];
-const EDGE_KEYS = ['type', 'sourceHandle', 'targetHandle', 'sourceOffset', 'targetOffset', 'labelOffset'];
+const EDGE_KEYS = ['type', 'sourceHandle', 'targetHandle', 'sourceOffset', 'targetOffset', 'lane', 'labelOffset'];
 
 /** Reads edited text back, or throws a LayoutCodeError. Strict about names, so typos are reported. */
 export function codeToLayout(code: string, current: Layout, graph?: Graph): Layout {

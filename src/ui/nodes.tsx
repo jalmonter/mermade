@@ -2,11 +2,12 @@ import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { CardContent } from '../core/cardText';
 import { type CardLook, type Slot, type StyleName } from '../core/styles';
+import { outline, type DrawnShape } from '../core/outline';
 import type { MermaidLook, Shape } from '../core/shapes';
 import type { HandleSide, Size } from '../core/workspace';
 import { Icon } from './icons';
 import { InlineText, type Editing, type FinishEdit } from './InlineText';
-import { outline, SHAPE_LAYOUT, ShapeOutline, type DrawnShape } from './shapes';
+import { SHAPE_LAYOUT, ShapeOutline } from './shapes';
 
 export type CardData = CardContent & {
   /** The kind of card, which decides what it contains. */
@@ -156,7 +157,7 @@ function Heading(data: CardData) {
   }
   return (
     <>
-      <div className="text-[18px] leading-6 font-semibold break-words" style={{ color: look.titleColor }}>
+      <div data-title className="text-[18px] leading-6 font-semibold break-words" style={{ color: look.titleColor }}>
         {/* A pill has the icon instead. */}
         {icon !== 'none' && !pill && (
           <>
@@ -203,7 +204,9 @@ function AccentBody(data: CardData) {
     <>
       <div className="flex items-center justify-center gap-2.5 font-medium" style={{ color: look.titleColor }}>
         <Icon name={icon} />
-        <span className="min-w-0 break-words">{title}</span>
+        <span data-title className="min-w-0 break-words">
+          {title}
+        </span>
       </div>
       {subtitle && <div className="text-[15px] break-words whitespace-pre-line">{subtitle}</div>}
     </>

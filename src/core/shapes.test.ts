@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseFlowchart, type Graph } from './parse';
 import { readLook } from './shapes';
-import { nodeAppearance } from './styles';
+import { nodeAppearance, type CustomStyles } from './styles';
+import { THEMES } from './themes';
 import { editNodeLabel, editNodeStyle } from './writeback';
 
 function graphOf(source: string): Graph {
@@ -91,10 +92,10 @@ describe('colors', () => {
 describe('nodeAppearance', () => {
   const source = 'flowchart LR\n a{x}:::mainCard\n b{y}:::hot\n c\n classDef hot fill:#f00\n style a fill:#0f0';
 
-  it('lets an explicit style win over the shape and colors', () => {
+  it('lets an explicit style win over the colors, and keeps the shape', () => {
     expect(nodeAppearance(node(graphOf(source), 'a'))).toMatchObject({
       base: 'mainCard',
-      shape: 'rect',
+      shape: 'diamond',
       look: { fill: '#fff8f0' },
     });
     expect(nodeAppearance(node(graphOf(source), 'b'))).toMatchObject({
@@ -102,6 +103,26 @@ describe('nodeAppearance', () => {
       shape: 'diamond',
       look: { fill: '#f00' },
     });
+  });
+
+  it('draws pills, slots and rounded cards with a style as rectangles', () => {
+    const shape = (code: string) => nodeAppearance(node(graphOf(`flowchart LR\n ${code}`), 'a')).shape;
+    expect(['a[(x)]:::accentCard', 'a[(x)]:::pillCard', 'a{x}:::slotCard', 'a(x):::mainCard'].map(shape)).toEqual([
+      'cylinder',
+      'rect',
+      'rect',
+      'rect',
+    ]);
+  });
+
+  it('has dark colors on dark pages, unless someone chose colors', () => {
+    const fill = (id: string, styles?: CustomStyles) => nodeAppearance(node(graphOf(source), id), { styles }, 'dark').look.fill;
+    const { looks, darkLooks } = THEMES.default;
+    expect([fill('a'), fill('c')]).toEqual([darkLooks.mainCard.fill, darkLooks.plainCard.fill]);
+    expect(fill('b')).toBe('#f00');
+    expect(nodeAppearance(node(graphOf(source), 'b'), {}, 'dark').look.titleColor).toBe(looks.plainCard.titleColor);
+    expect(fill('a', new Map([['mainCard', { radius: 3 }]]))).toBe(darkLooks.mainCard.fill);
+    expect(fill('a', new Map([['mainCard', { border: '#123456' }]]))).toBe(looks.mainCard.fill);
   });
 
   it('uses changes to the plain style for plain cards', () => {

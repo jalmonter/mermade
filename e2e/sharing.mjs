@@ -191,8 +191,7 @@ try {
   await f.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Forest' }).click();
   await eventually(
     'own theme replaces the shared look',
-    async () =>
-      (await css('[data-id=x] [data-style]', 'backgroundColor')) === 'rgb(240, 247, 234)' && (await look())[0] === '12px',
+    async () => (await css('[data-id=x] [data-style]', 'backgroundColor')) === 'rgb(29, 46, 22)' && (await look())[0] === '12px',
     look,
   );
   await f.getByRole('button', { name: 'Update for all diagrams' }).click();

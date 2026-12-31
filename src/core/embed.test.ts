@@ -95,13 +95,22 @@ describe('the lines of a layout', () => {
     expect(plain.ok && saved.ok && comparable(plain.graph) === comparable(saved.graph)).toBe(true);
   });
 
+  it('only use the newer format for arrows with a lane, so that older versions can read the rest', () => {
+    const withEdge = (edge: object) => encodeLayout({ nodes: {}, edges: { 'a->b#0': edge } });
+    expect(withEdge({ sourceHandle: 'top' })).toContain('%% mermade layout 1\n');
+    const lines = withEdge({ sourceHandle: 'top', lane: -40.5 });
+    expect(lines).toContain('%% mermade layout 2\n  %% @a->b#0 top> lane=-40.5\n');
+    expect(read(lines).layout.edges.get('a->b#0')).toEqual({ sourceHandle: 'top', lane: -40.5 });
+  });
+
   it('round to what can be seen', () => {
     const lines = encodeLayout({ nodes: { a: { position: { x: 1 / 3, y: -0.001 } } }, edges: {} });
     expect(lines).toContain('%% @a 0.33,0');
   });
 
   it.each([
-    ['%% mermade layout 2\n%% mermade end', /newer version/],
+    ['%% mermade layout 3\n%% mermade end', /newer version/],
+    ['%% mermade layout 2\n%% @a->b#0 lane=wide\n%% mermade end', /can't be read/],
     ['%% mermade layout 1\n%% @a 1,2,3\n%% mermade end', /"@a 1,2,3" can't be read/],
     ['%% mermade layout 1\n%% @a icon="x\n%% mermade end', /can't be read/],
     ['%% mermade layout 1\n%% @a->b#0 up>left\n%% mermade end', /can't be read/],

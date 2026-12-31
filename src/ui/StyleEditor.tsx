@@ -9,8 +9,10 @@ import {
   lookFields,
   MAX_BORDER,
   MAX_RADIUS,
-  resolveLook,
+  hasOwnCardColors,
+  pageLook,
   type CardLook,
+  type PageMode,
   type StyleName,
 } from '../core/styles';
 import { ColorField, NumberField, SelectField, TextField } from './fields';
@@ -43,6 +45,7 @@ const BUTTON =
   'cursor-pointer rounded-md border border-line px-2 py-1.5 text-xs text-ink hover:bg-hover disabled:cursor-default disabled:opacity-40';
 
 interface Props {
+  mode: PageMode;
   store: WorkspaceStore;
   layout: Layout;
   shared?: SharedStyles;
@@ -51,10 +54,10 @@ interface Props {
   canCreate: boolean;
 }
 
-export function StyleEditor({ store, layout, shared, name, nodeId, canCreate }: Props) {
+export function StyleEditor({ mode, store, layout, shared, name, nodeId, canCreate }: Props) {
   const [problem, setProblem] = useState<string>();
   const { styles } = layout;
-  const look = resolveLook(name, layout);
+  const look = pageLook(name, layout, mode);
   const isCustom = !isStyle(name);
   const sharing = shared ? styleSharing(name, layout, shared) : 'none';
   const patch = (key: keyof CardLook, value: string | number | undefined) => store.patchStyle(name, { [key]: value }, key);
@@ -64,6 +67,9 @@ export function StyleEditor({ store, layout, shared, name, nodeId, canCreate }: 
       <legend className="sr-only">Look</legend>
       <p className="col-span-2 text-xs text-muted">
         These change every card in this diagram that uses “{isCustom ? name : STYLE_NAMES[name]}”.
+        {mode === 'dark' &&
+          !hasOwnCardColors(name, styles) &&
+          ' Once you choose a color, the style uses its light colors for the rest, on dark pages too.'}
       </p>
       {lookFields(baseOf(name, styles)).map((key) => {
         if (key === 'borderStyle') {

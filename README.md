@@ -81,11 +81,44 @@ somewhere else. VS Code's Markdown preview then shows the diagram with its saved
 diagram the same look, pick a theme or change a style in the editor and choose **Use for all diagrams**. That is
 saved in `.mermade/styles.json`, which you should commit too.
 
+The [extension's README](src/vscode/static/README.md#what-it-saves) explains the lines of arrows.
+
 ## Edit a diagram in your browser
 
 The [web editor](https://jalmonter.github.io/mermade/) needs no installation. Paste a flowchart into the code panel, arrange it,
 and use the **File** menu to export an image, the Mermaid text, or a file you can import again later. Your diagram stays in
 your browser and isn't uploaded.
+
+## Use it from the command line, or with an AI model
+
+The command line tool checks, draws and arranges the diagrams in Markdown files. It needs Chrome or Edge, which it uses
+without a window to measure text. Build it from this repository:
+
+```sh
+pnpm install
+pnpm build:cli
+pnpm link --global   # optional, so that `mermade` works in any folder
+```
+
+```sh
+mermade check README.md docs/*.md            # lists what is hard to read, and fails if there is anything
+mermade inspect README.md --json             # where every card, arrow and label is
+mermade render README.md -o diagram.png --page dark
+mermade place README.md db --right-of api --gap 170
+mermade tidy README.md                       # arranges all the cards again
+```
+
+`check` finds arrows behind cards or on top of each other, labels that are in the way, cards that overlap, titles that wrap,
+and settings that have no effect. `mermade help` lists every option.
+
+`mermade mcp` lets an AI model do the same: it can read a diagram, change its layout, and see a picture of the result with
+the remaining problems. It only reads and changes files in the folder it runs in. In Claude Code, for example:
+
+```sh
+claude mcp add mermade -- mermade mcp
+```
+
+`mermade guide` prints the short explanation of the layout lines that models get.
 
 ## Contribute
 

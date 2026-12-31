@@ -16,6 +16,9 @@
   "engines": {
     "node": ">=20.12"
   },
+  "bin": {
+    "mermade": "dist-cli/mermade.mjs"
+  },
   "scripts": {
     "dev": "vite",
     "build": "pnpm typecheck && vite build",
@@ -29,6 +32,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "build:vscode": "pnpm typecheck && vite build -c vite.vscode.config.ts --mode ui && vite build -c vite.vscode.config.ts --mode preview && vite build -c vite.vscode.config.ts --mode host",
+    "build:cli": "pnpm typecheck && vite build -c vite.cli.config.ts --mode page && vite build -c vite.cli.config.ts --mode node",
     "package:vscode": "pnpm build:vscode && node -e \"fs.mkdirSync('output/vscode', { recursive: true })\" && cd dist-vscode && pnpm dlx @vscode/vsce@4.1.1 package --no-dependencies -o ../output/vscode/"
   },
   "devDependencies": {
@@ -42,6 +46,7 @@
     "@dagrejs/dagre": "^3.1.5",
     "@mermaid-js/diagram-flowchart": "13.0.0",
     "@mermaid-js/mermaid-base": "13.0.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
@@ -49,6 +54,7 @@
     "@types/vscode": "1.100.0",
     "@vitejs/plugin-react": "^6.4.0",
     "@xyflow/react": "^13.1.0",
+    "@xyflow/system": "1.0.2",
     "codemirror": "^6.0.2",
     "html-to-image": "^2.3.49",
     "oxlint": "1.99.0",
@@ -59,7 +65,8 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   },
   "packageManager": "pnpm@11.8.0"
 }

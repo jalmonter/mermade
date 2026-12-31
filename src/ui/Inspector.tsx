@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { partNames, partsAsText, readCard, type CardText } from '../core/cardText';
 import { nodesInGroup } from '../core/groups';
 import type { GraphEdge, GraphNode, GraphSubgraph } from '../core/parse';
 import type { Shape } from '../core/shapes';
 import type { WorkspaceState, WorkspaceStore } from '../core/store';
-import { registeredStyle, SLOT_STATES, STYLES, type Slot } from '../core/styles';
+import { baseOf, canHaveShape, registeredStyle, SLOT_STATES, STYLES, type PageMode, type Slot } from '../core/styles';
 import { HANDLES, type HandleSide } from '../core/workspace';
+import { ignoredSettings, routeArrows, routeInput } from '../core/route';
 import { isStyleLocked } from '../core/writeback';
 import { NumberField, SelectField, TextField } from './fields';
 import { IconPicker } from './IconPicker';
@@ -45,6 +46,7 @@ const BUTTON =
   'cursor-pointer rounded-md border border-line px-2 py-1 text-xs text-ink hover:bg-hover disabled:cursor-default disabled:opacity-50';
 
 interface Props {
+  mode: PageMode;
   store: WorkspaceStore;
   state: WorkspaceState;
   node?: GraphNode;
@@ -56,7 +58,7 @@ interface Props {
   onNewGroup: (id: string) => void;
 }
 
-export function Inspector({ store, state, node, edge, group, onRemoved, onGroup, onNewGroup }: Props) {
+export function Inspector({ mode, store, state, node, edge, group, onRemoved, onGroup, onNewGroup }: Props) {
   const [refusal, setRefusal] = useState<string>();
   const hasErrors = state.errors.length > 0;
   const done = (problem: string | undefined) => {
@@ -105,7 +107,7 @@ export function Inspector({ store, state, node, edge, group, onRemoved, onGroup,
           }}
         />
       )}
-      {!group && node && <NodeFields {...{ store, state, node, hasErrors, setRefusal, onNewGroup }} />}
+      {!group && node && <NodeFields {...{ mode, store, state, node, hasErrors, setRefusal, onNewGroup }} />}
       {!group && edge && <EdgeFields {...{ store, state, edge, hasErrors, setRefusal }} />}
     </aside>
   );
@@ -119,13 +121,14 @@ interface FieldProps {
 }
 
 function NodeFields({
+  mode,
   store,
   state,
   node,
   hasErrors,
   setRefusal,
   onNewGroup,
-}: FieldProps & { node: GraphNode; onNewGroup: (id: string) => void }) {
+}: FieldProps & { mode: PageMode; node: GraphNode; onNewGroup: (id: string) => void }) {
   const saved = state.layout.nodes.get(node.id);
   const { styles } = state.layout;
   const { shared } = state;
@@ -188,7 +191,7 @@ function NodeFields({
           </button>
         </div>
       )}
-      {!style && (
+      {(!style || canHaveShape(baseOf(style, styles))) && (
         <SelectField
           label="Shape"
           value={node.shape}
@@ -233,6 +236,7 @@ function NodeFields({
       </div>
       {style ? (
         <StyleEditor
+          mode={mode}
           key={style}
           store={store}
           layout={state.layout}
@@ -300,6 +304,11 @@ function EdgeFields({ store, state, edge, hasErrors, setRefusal }: FieldProps & 
   const line = edge.stroke === 'invisible' ? 'normal' : edge.stroke;
   const heads = edge.arrowStart ? 'both' : edge.arrowEnd ? 'end' : 'none';
   const offset = saved?.labelOffset ?? { x: 0, y: 0 };
+  const route = useMemo(() => {
+    const { graph, layout, sizes } = state;
+    return graph && routeArrows(routeInput({ graph, layout, sizes })).get(edge.id);
+  }, [state, edge.id]);
+  const ignored = route ? ignoredSettings(route, saved) : [];
   return (
     <>
       <TextField
@@ -353,6 +362,17 @@ function EdgeFields({ store, state, edge, hasErrors, setRefusal }: FieldProps & 
           onCommit={(targetOffset) => store.patchEdge(edge.id, { targetOffset }, 'targetOffset')}
         />
       </div>
+      <NumberField
+        label={route?.line.axis === 'y' ? 'Move middle down' : 'Move middle right'}
+        placeholder="Automatic"
+        value={saved?.lane}
+        onCommit={(lane) => store.patchEdge(edge.id, { lane }, 'lane')}
+      />
+      {ignored.length > 0 && (
+        <p role="status" className="col-span-2 text-xs text-warning-ink">
+          {ignored.map((text) => `${text[0].toUpperCase()}${text.slice(1)}.`).join(' ')}
+        </p>
+      )}
       {edge.label && (
         <div className="col-span-2 flex gap-3">
           <NumberField

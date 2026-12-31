@@ -1,5 +1,5 @@
 import type { Graph, GraphSubgraph } from './parse';
-import type { HandleSide, Point, Rect, Size } from './workspace';
+import type { HandleSide, Layout, Point, Rect, Size } from './workspace';
 
 export const DEFAULT_GRID = 16;
 
@@ -26,6 +26,24 @@ export const CONTAINER_TITLE = 28;
 
 export function overlaps(a: Rect, b: Rect, gap = 0): boolean {
   return a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height + gap && b.y < a.y + a.height + gap;
+}
+
+/** The parts of the editor's state that decide where things are. */
+export interface Drawn {
+  graph?: Graph;
+  layout: Layout;
+  sizes: ReadonlyMap<string, Size>;
+}
+
+/** Where every card is that has been placed and measured. */
+export function cardRects({ graph, layout, sizes }: Drawn): Map<string, Rect> {
+  const rects = new Map<string, Rect>();
+  for (const { id } of graph?.nodes ?? []) {
+    const position = layout.nodes.get(id)?.position;
+    const size = sizes.get(id);
+    if (position && size) rects.set(id, { ...position, ...size });
+  }
+  return rects;
 }
 
 export interface Container {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { partsAsText, readCard } from './cardText';
 import { importFile } from './files';
+import { VERSION } from './migrations';
 import { openLayout, saveLayout } from './testing';
 import { WorkspaceStore } from './store';
 import { newLayout } from './workspace';
@@ -104,7 +105,7 @@ describe('files from before version 3', () => {
     expect(store.getState().layout.nodes.get('a')).toEqual({ position: { x: 1, y: 2 }, props: { icon: 'cloud' } });
     expect(card(store, 'b').slots).toEqual(NODES.b.props.slots);
     const file = saveLayout(store.getState().layout, {});
-    expect(JSON.parse(file).version).toBe(3);
+    expect(JSON.parse(file).version).toBe(VERSION);
     expect(file).not.toMatch(/Hot|One/);
     // Opening the result changes nothing more.
     const again = new WorkspaceStore({ mermaid: source(store), layout: openLayout(file) });

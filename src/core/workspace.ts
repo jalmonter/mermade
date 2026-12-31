@@ -48,6 +48,8 @@ export interface EdgeLayout {
   /** Pixels along the side from its center, rightward or downward. */
   sourceOffset?: number;
   targetOffset?: number;
+  /** Pixels that the arrow's middle stretch moves, rightward or downward. Missing means it is chosen automatically. */
+  lane?: number;
   labelOffset?: Point;
 }
 /** Maps rather than objects, so node IDs such as `constructor` are safe. */
@@ -148,6 +150,7 @@ export function deserializeLayout(value: unknown): Layout {
     if (edge.targetHandle !== undefined) out.targetHandle = handle(edge.targetHandle, id);
     if (edge.sourceOffset !== undefined) out.sourceOffset = number(edge.sourceOffset, `edge ${id} sourceOffset`);
     if (edge.targetOffset !== undefined) out.targetOffset = number(edge.targetOffset, `edge ${id} targetOffset`);
+    if (edge.lane !== undefined) out.lane = number(edge.lane, `edge ${id} lane`);
     if (edge.labelOffset !== undefined) out.labelOffset = point(edge.labelOffset, `edge ${id} labelOffset`);
     layout.edges.set(id, out);
   }

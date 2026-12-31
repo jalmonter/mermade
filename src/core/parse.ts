@@ -6,7 +6,9 @@ import { readLook, toShape, type MermaidLook, type Shape } from './shapes';
  * not be a stable API, so the package is pinned and parse.test.ts guards the behaviour we rely on.
  */
 
-export type Direction = 'LR' | 'RL' | 'TB' | 'BT';
+export const DIRECTIONS = ['LR', 'RL', 'TB', 'BT'] as const;
+export type Direction = (typeof DIRECTIONS)[number];
+export const isDirection = (text: string): text is Direction => (DIRECTIONS as readonly string[]).includes(text);
 
 export interface SourceRange {
   start: number;

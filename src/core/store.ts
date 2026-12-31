@@ -408,7 +408,7 @@ export class WorkspaceStore {
       (edges, ids) => {
         newId = ids.get(id)!;
         this.deletedEdges.delete(newId);
-        const { sourceHandle, targetHandle, sourceOffset, targetOffset, ...entry } = edges.get(newId) ?? {};
+        const { sourceHandle, targetHandle, sourceOffset, targetOffset, lane, ...entry } = edges.get(newId) ?? {};
         // The other end stays where it is on its card.
         const kept = end === 'source' ? { targetHandle, targetOffset } : { sourceHandle, sourceOffset };
         edges.set(newId, withoutUndefined({ ...entry, ...kept, [`${end}Handle`]: handle }));
