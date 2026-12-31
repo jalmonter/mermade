@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - When choosing Pill card or Slot card turns text in square brackets into a pill or slots, you can keep it as text.
 - On Linux, the edge of the code panel can be dragged right after a double-click.
