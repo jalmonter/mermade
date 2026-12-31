@@ -36,7 +36,8 @@ export function PanelEdge({ panel }: { panel: Panel }) {
       onPointerMove={onPointerMove}
       onDoubleClick={() => resize()}
       onKeyDown={onKeyDown}
-      className={`absolute z-20 touch-none transition-colors hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none active:bg-accent ${
+      // Otherwise a double-click selects text here, and the next drag moves that instead of the edge.
+      className={`absolute z-20 touch-none select-none transition-colors hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none active:bg-accent ${
         isBeside ? 'inset-y-0 -right-1 w-1.5 cursor-col-resize' : 'inset-x-0 -bottom-1 h-1.5 cursor-row-resize'
       }`}
     />
