@@ -1,9 +1,9 @@
 name: Browser tests
 
-# Slower than the other checks, so they don't run on every pull request.
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
   workflow_call:
 
@@ -12,7 +12,8 @@ permissions:
 
 concurrency:
   group: browser-tests-${{ github.ref }}
-  cancel-in-progress: false
+  # Only the newest version of a pull request matters.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
