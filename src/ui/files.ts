@@ -23,7 +23,7 @@ export function download(name: string, content: Blob | string, type = 'text/plai
 }
 
 /** Captures the whole diagram at full size, however the canvas is scrolled or zoomed. */
-export async function captureDiagram(format: 'png' | 'svg'): Promise<Blob> {
+export async function captureDiagram(format: 'png' | 'svg', pixelRatio = 2): Promise<Blob> {
   const viewport = document.querySelector<HTMLElement>('.react-flow__viewport');
   const parts = [...(viewport?.querySelectorAll('.react-flow__node, .react-flow__edge-path, [data-edge-label]') ?? [])];
   if (!viewport || parts.length === 0) throw new Error('There is no diagram to export yet.');
@@ -46,7 +46,7 @@ export async function captureDiagram(format: 'png' | 'svg'): Promise<Blob> {
     exclude: ['.react-flow__handle', '.react-flow__edge-interaction', '.react-flow__nodesselection'],
     // Only system fonts are used, so there is nothing to embed.
     skipFonts: true,
-    pixelRatio: 2,
+    pixelRatio,
   };
   if (format === 'svg') return (await fetch(await toSvg(viewport, options))).blob();
   const blob = await toBlob(viewport, options);

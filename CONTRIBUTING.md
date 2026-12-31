@@ -35,6 +35,7 @@ it and press `F5` again.
 | `src/ui` | The editor's React components, shared by the web editor and VS Code |
 | `src/repository` | Finding diagrams in Markdown files, and saving them |
 | `src/vscode` | The VS Code extension, with its Markdown preview |
+| `src/cli` | The command line tool and its MCP server. `page.tsx` draws diagrams in a browser without a window. |
 | `e2e` | Browser tests |
 
 This is how the parts work together:
@@ -75,7 +76,7 @@ flowchart LR
 A diagram's layout is saved in comments at the end of its Mermaid block, which `src/core/embed.ts` reads and writes. Moving a
 card only changes its line there. Renaming, adding, or connecting cards changes the Mermaid text itself, which is then read
 again like any other text. Cards without a saved position are placed automatically. `src/core/route.ts` decides where arrows
-and their labels go. In VS Code, the files only change when
+and their labels go, for the canvas and for the command line. In VS Code, the files only change when
 you save.
 
 Some rules matter more than the rest:
@@ -100,7 +101,7 @@ Chrome and VS Code, and take a minute or two:
 
 ```sh
 pnpm test:e2e        # everything
-pnpm test:e2e app    # or one of app, vscode
+pnpm test:e2e app    # or one of app, vscode, cli
 ```
 
 Their screenshots go in `e2e/output`. On Linux without a screen, put `xvfb-run -a -s '-screen 0 1280x1024x24'` in front. If you

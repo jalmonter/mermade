@@ -1,5 +1,5 @@
 /**
- * Builds everything, then runs the browser tests at the same time: `pnpm test:e2e [app] [vscode]`.
+ * Builds everything, then runs the browser tests at the same time: `pnpm test:e2e [app] [vscode] [cli]`.
  */
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -34,6 +34,10 @@ const suites = {
   vscode: {
     builds: ['ui', 'preview', 'host'].map((mode) => vite('build', '-c', 'vite.vscode.config.ts', '--mode', mode)),
     tests: [['vscode.mjs'], ['sharing.mjs'], ['preview.mjs']],
+  },
+  cli: {
+    builds: ['page', 'node'].map((mode) => vite('build', '-c', 'vite.cli.config.ts', '--mode', mode)),
+    tests: [['cli.mjs']],
   },
 };
 
