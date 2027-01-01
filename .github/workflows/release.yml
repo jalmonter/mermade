@@ -70,11 +70,18 @@ jobs:
     timeout-minutes: 5
     # npm trusts this workflow, so there is no token to keep. This job runs none of the project's code either.
     permissions:
+      contents: read
       id-token: write
     steps:
+      # Only the Node version, and nothing that could run.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .nvmrc
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version-file: .nvmrc
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
       # The same file that CI built in this run.
@@ -103,11 +110,18 @@ jobs:
     timeout-minutes: 10
     # The Marketplace trusts this workflow too, so there is no token here either.
     permissions:
+      contents: read
       id-token: write
     steps:
+      # Only the Node version, and nothing that could run.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .nvmrc
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version-file: .nvmrc
           package-manager-cache: false
       # The same file that CI built in this run.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
