@@ -127,5 +127,11 @@ For maintainers:
    the changelog, and commit that.
 2. Create and push the tag `v0.2.0`.
 
-GitHub then runs every test and creates a release with the VS Code extension attached. The web editor doesn't wait for a
-release: every push to `main` publishes it.
+GitHub then runs every test, creates a release with the VS Code extension attached, and publishes the command line tool on
+npm. The web editor doesn't wait for a release: every push to `main` publishes it.
+
+npm has to know this repository first, which takes one release by hand. Before pushing that release's tag:
+
+1. Run `pnpm package:npm`, `npm login`, and `npm publish ./output/npm/mermade-<version>.tgz --access public`.
+2. On npmjs.com, open the package's settings and add a trusted publisher: GitHub Actions, this repository, and the workflow
+   `release.yml`.

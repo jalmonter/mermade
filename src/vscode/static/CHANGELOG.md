@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - Arrows go around cards instead of behind them, and arrows between the same two cards no longer cover each other.
 - The middle of an arrow can be moved. Diagrams that use this need this version of Mermade to open, and so does
@@ -10,6 +10,7 @@
 - Cards with a style keep their Mermaid shape, such as a database or a decision. Pill cards and slot cards stay rectangles.
 - Arrows reach the outline of slanted shapes, and no longer have small kinks between cards that are close together.
 - The panel for an arrow says when a shift is too large for its side.
+- There is also a command line tool, `npx mermade`, which checks, draws and arranges diagrams, and lets AI models do the same.
 
 ## 0.2.1
 

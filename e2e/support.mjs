@@ -6,6 +6,8 @@ import { dirname, join } from 'node:path';
 export const ROOT = dirname(import.meta.dirname);
 /** Screenshots and exported files, to look at after a run. */
 export const OUT = join(ROOT, 'e2e', 'output');
+/** What would be published on npm. */
+export const PACKAGE = join(OUT, 'mermade.tgz');
 mkdirSync(OUT, { recursive: true });
 
 /** Reports one check. A failure is printed with its detail and makes the process exit with an error. */

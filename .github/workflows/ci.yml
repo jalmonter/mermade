@@ -58,6 +58,9 @@ jobs:
           - name: VS Code extension
             script: package:vscode
             artifact: output/vscode/*.vsix
+          - name: npm package
+            script: package:npm
+            artifact: output/npm/*.tgz
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

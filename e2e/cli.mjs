@@ -1,11 +1,15 @@
-/** The command line tool and its MCP server, with diagrams in a throwaway repository. */
-import { spawn } from 'node:child_process';
+/** The command line tool and its MCP server, installed like from npm, with diagrams in a throwaway repository. */
+import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { makeRepository, ok, OUT, ROOT, tempFolder } from './support.mjs';
+import { makeRepository, ok, OUT, PACKAGE, tempFolder } from './support.mjs';
 
-const PROGRAM = join(ROOT, 'dist-cli/mermade.mjs');
+// Far from this folder and its libraries, so anything missing from the package makes the tests fail.
+const home = tempFolder('npm');
+const NPM = ['install', '--prefix', home, '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline', PACKAGE];
+execFileSync('npm', NPM, { stdio: ['ignore', 'ignore', 'inherit'] });
+const PROGRAM = join(home, 'node_modules/mermade/dist-cli/mermade.mjs');
 const dir = join(tempFolder('cli'), 'repo');
 const flow = (lines, layout) =>
   `\`\`\`mermaid\nflowchart LR\n${lines}\n\n  %% mermade layout 1\n${layout}\n  %% mermade end\n\`\`\`\n`;
@@ -29,6 +33,9 @@ const mermade = (...args) =>
     child.stderr.on('data', (data) => (err += data));
     child.on('close', (code) => resolve({ code, out, err }));
   });
+
+const command = execFileSync(join(home, 'node_modules/.bin/mermade'), ['--version'], { encoding: 'utf8' });
+ok('the package has a `mermade` command', /^\d+\.\d+\.\d+\n$/.test(command), command);
 
 const [fine, problems, json, inspected, broken, none, vague, outside] = await Promise.all([
   mermade('check', 'good.md'),
