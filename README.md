@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/jalmonter/mermade/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jalmonter/mermade/actions/workflows/ci.yml)
 [![Browser tests](https://github.com/jalmonter/mermade/actions/workflows/browser-tests.yml/badge.svg?branch=main)](https://github.com/jalmonter/mermade/actions/workflows/browser-tests.yml)
-[![Version 0.3.0](https://img.shields.io/badge/version-0.3.0-blue)](https://github.com/jalmonter/mermade/releases)
+[![Version 0.3.1](https://img.shields.io/badge/version-0.3.1-blue)](https://github.com/jalmonter/mermade/releases)
 [![VS Code Marketplace version](https://vsmarketplacebadges.dev/version-short/jalmonter.mermade-vscode.svg)](https://marketplace.visualstudio.com/items?itemName=jalmonter.mermade-vscode)
 [![npm version](https://img.shields.io/npm/v/@jalmonter/mermade)](https://www.npmjs.com/package/@jalmonter/mermade)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
