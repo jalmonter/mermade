@@ -3,6 +3,8 @@
 [![CI](https://github.com/jalmonter/mermade/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jalmonter/mermade/actions/workflows/ci.yml)
 [![Browser tests](https://github.com/jalmonter/mermade/actions/workflows/browser-tests.yml/badge.svg?branch=main)](https://github.com/jalmonter/mermade/actions/workflows/browser-tests.yml)
 [![Version 0.3.0](https://img.shields.io/badge/version-0.3.0-blue)](https://github.com/jalmonter/mermade/releases)
+[![VS Code Marketplace version](https://vsmarketplacebadges.dev/version-short/jalmonter.mermade-vscode.svg)](https://marketplace.visualstudio.com/items?itemName=jalmonter.mermade-vscode)
+[![npm version](https://img.shields.io/npm/v/@jalmonter/mermade)](https://www.npmjs.com/package/@jalmonter/mermade)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 Arrange and style the Mermaid flowcharts in your Markdown files, and keep them as plain Mermaid.
@@ -56,7 +58,7 @@ GitHub draws this one as plain Mermaid. The picture at the top is the same block
 
 1. Install [Mermade from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jalmonter.mermade-vscode), or run
    `code --install-extension jalmonter.mermade-vscode`.
-2. Open a Markdown file and choose **Edit layout** above a flowchart.
+2. Open a Markdown file and choose **Edit diagram** above a flowchart.
 
 Saving adds the layout to the end of the Mermaid block, as comments that Mermaid ignores:
 
