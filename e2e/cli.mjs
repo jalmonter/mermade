@@ -9,7 +9,7 @@ import { makeRepository, ok, OUT, PACKAGE, tempFolder } from './support.mjs';
 const home = tempFolder('npm');
 const NPM = ['install', '--prefix', home, '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline', PACKAGE];
 execFileSync('npm', NPM, { stdio: ['ignore', 'ignore', 'inherit'] });
-const PROGRAM = join(home, 'node_modules/mermade/dist-cli/mermade.mjs');
+const PROGRAM = join(home, 'node_modules/@jalmonter/mermade/dist-cli/mermade.mjs');
 const dir = join(tempFolder('cli'), 'repo');
 const flow = (lines, layout) =>
   `\`\`\`mermaid\nflowchart LR\n${lines}\n\n  %% mermade layout 1\n${layout}\n  %% mermade end\n\`\`\`\n`;

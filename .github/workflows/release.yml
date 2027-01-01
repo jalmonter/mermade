@@ -80,17 +80,17 @@ jobs:
       # The same file that CI built in this run.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: mermade-[0-9]*.tgz
+          pattern: jalmonter-mermade-*.tgz
           merge-multiple: true
           path: npm
           skip-decompress: true
       - name: Check the file and publish it
         run: |
           version="${GITHUB_REF_NAME#v}"
-          file="npm/mermade-$version.tgz"
-          tar -xOzf "$file" package/package.json | jq -e --arg v "$version" '.name == "mermade" and .version == $v'
+          file="npm/jalmonter-mermade-$version.tgz"
+          tar -xOzf "$file" package/package.json | jq -e --arg v "$version" '.name == "@jalmonter/mermade" and .version == $v'
           # The first version has to be published by hand, before npm can trust this workflow.
-          if npm view "mermade@$version" version 2>/dev/null | grep -qx "$version"; then
+          if npm view "@jalmonter/mermade@$version" version 2>/dev/null | grep -qx "$version"; then
             echo "Version $version is on npm already."
           else
             npm publish "./$file" --ignore-scripts --access public

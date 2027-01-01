@@ -95,11 +95,13 @@ The command line tool checks, draws and arranges the diagrams in Markdown files.
 later, and Chrome or Edge, which it uses without a window to measure text.
 
 ```sh
-npx mermade check README.md docs/*.md            # lists what is hard to read, and fails if there is anything
-npx mermade inspect README.md --json             # where every card, arrow and label is
-npx mermade render README.md -o diagram.png --page dark
-npx mermade place README.md db --right-of api --gap 170
-npx mermade tidy README.md                       # arranges all the cards again
+npm install --global @jalmonter/mermade
+
+mermade check README.md docs/*.md            # lists what is hard to read, and fails if there is anything
+mermade inspect README.md --json             # where every card, arrow and label is
+mermade render README.md -o diagram.png --page dark
+mermade place README.md db --right-of api --gap 170
+mermade tidy README.md                       # arranges all the cards again
 ```
 
 `check` finds arrows behind cards or on top of each other, labels that are in the way, cards that overlap, titles that wrap,
@@ -109,7 +111,7 @@ and settings that have no effect. `mermade help` lists every option.
 the remaining problems. It only reads and changes files in the folder it runs in. In Claude Code, for example:
 
 ```sh
-claude mcp add mermade -- npx -y mermade mcp
+claude mcp add mermade -- npx -y @jalmonter/mermade mcp
 ```
 
 `mermade guide` prints the short explanation of the layout lines that models get.

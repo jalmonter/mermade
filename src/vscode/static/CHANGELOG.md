@@ -10,7 +10,7 @@
 - Cards with a style keep their Mermaid shape, such as a database or a decision. Pill cards and slot cards stay rectangles.
 - Arrows reach the outline of slanted shapes, and no longer have small kinks between cards that are close together.
 - The panel for an arrow says when a shift is too large for its side.
-- There is also a command line tool, `npx mermade`, which checks, draws and arranges diagrams, and lets AI models do the same.
+- There is also a command line tool, `@jalmonter/mermade` on npm, which checks, draws and arranges diagrams, and lets AI models do the same.
 
 ## 0.2.1
 

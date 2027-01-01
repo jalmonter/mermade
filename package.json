@@ -1,5 +1,5 @@
 {
-  "name": "mermade",
+  "name": "@jalmonter/mermade",
   "description": "Edit the layout of Mermaid flowcharts in your repository's Markdown files",
   "keywords": [
     "mermaid",
@@ -30,6 +30,9 @@
   "files": [
     "dist-cli"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "dev": "vite",
     "build": "pnpm typecheck && vite build",
