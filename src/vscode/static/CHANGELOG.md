@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- The link above a flowchart is now called **Edit diagram**, and the command **Edit Mermaid Diagram**.
+
 ## 0.3.0
 
 - Arrows go around cards instead of behind them, and arrows between the same two cards no longer cover each other.

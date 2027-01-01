@@ -50,7 +50,7 @@ const editorWith = async (id) => {
   return found;
 };
 try {
-  const lens = p.locator('.codelens-decoration a', { hasText: 'Edit layout' });
+  const lens = p.locator('.codelens-decoration a', { hasText: 'Edit diagram' });
   await lens.first().click({ timeout: 40_000 });
   let f = await editorWith('a');
   const inspector = () => f.getByRole('complementary', { name: 'Inspector' }),

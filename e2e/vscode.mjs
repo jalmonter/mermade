@@ -27,10 +27,10 @@ const wait = (n) => p.waitForTimeout(n),
 p.on('console', (m) => /mermade/i.test(m.text()) && m.type() === 'error' && logs.push(m.text().slice(0, 300)));
 try {
   await p.waitForSelector('.monaco-editor .view-line', { timeout: 30000 });
-  const lens = p.locator('.codelens-decoration a', { hasText: 'Edit layout' });
+  const lens = p.locator('.codelens-decoration a', { hasText: 'Edit diagram' });
   await lens.first().waitFor({ timeout: 20000 });
   // VS Code refreshes the links while it starts, and shows them as plain text until they can be clicked again.
-  const links = p.locator('.codelens-decoration', { hasText: 'Edit layout' });
+  const links = p.locator('.codelens-decoration', { hasText: 'Edit diagram' });
   await eventually(
     'link above the flowchart only',
     async () => (await links.count()) === 1,

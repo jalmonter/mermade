@@ -60,7 +60,7 @@
     "commands": [
       {
         "command": "mermade.editLayout",
-        "title": "Edit Mermaid Layout",
+        "title": "Edit Mermaid Diagram",
         "category": "Mermade"
       }
     ],

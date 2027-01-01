@@ -41,7 +41,7 @@ const findPreview = async () => {
 
 try {
   await p.waitForSelector('.monaco-editor .view-line', { timeout: 30_000 });
-  await p.locator('.codelens-decoration a', { hasText: 'Edit layout' }).first().waitFor({ timeout: 20_000 });
+  await p.locator('.codelens-decoration a', { hasText: 'Edit diagram' }).first().waitFor({ timeout: 20_000 });
   await p.locator('.view-line').first().click();
   await p.keyboard.press('ControlOrMeta+Shift+v');
   let f = await eventually('the preview has a place for the diagram', findPreview);
@@ -118,7 +118,7 @@ try {
   await card.click({ button: 'right' });
   await p.waitForTimeout(500);
   await p.screenshot({ path: `${OUT}/preview-menu.png` });
-  await p.locator('.monaco-menu .action-item', { hasText: 'Edit Mermaid Layout' }).click();
+  await p.locator('.monaco-menu .action-item', { hasText: 'Edit Mermaid Diagram' }).click();
   await eventually('its menu opens the editor', async () => (await p.locator('.tab', { hasText: 'Layout: Demo' }).count()) === 1);
 } catch (error) {
   ok('runs to the end', false, error.message.slice(0, 700));

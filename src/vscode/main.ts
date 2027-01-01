@@ -50,7 +50,7 @@ function findAgain(document: vscode.TextDocument, block: string, index: number) 
 
 function provideCodeLenses(document: vscode.TextDocument): vscode.CodeLens[] {
   return flowcharts(document).map(({ line, index }) => {
-    const command = { title: 'Edit layout', command: COMMAND, arguments: [document.uri, index] };
+    const command = { title: 'Edit diagram', command: COMMAND, arguments: [document.uri, index] };
     return new vscode.CodeLens(new vscode.Range(line - 1, 0, line - 1, 0), command);
   });
 }

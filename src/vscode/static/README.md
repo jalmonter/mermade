@@ -11,7 +11,7 @@ normal Mermaid diagram.
 ## Get started
 
 1. Open a Markdown file that has a Mermaid flowchart.
-2. Choose **Edit layout** above it, or run **Mermade: Edit Mermaid Layout** from the command palette.
+2. Choose **Edit diagram** above it, or run **Mermade: Edit Mermaid Diagram** from the command palette.
 3. Drag the cards where you want them, then save with `Cmd+S` or `Ctrl+S`.
 
 ## Features
