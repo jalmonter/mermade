@@ -61,6 +61,15 @@ export async function openVsCode(D, dir) {
     timeout: 30000,
   });
   const page = await app.firstWindow();
+  // Shown when VS Code starts slowly. It covers the canvas, so a card dragged there would never be dropped.
+  await page.evaluate(() => {
+    const hide = () => {
+      for (const toast of document.querySelectorAll('.notification-toast-container'))
+        if (toast.textContent.includes('Extension host did not start')) toast.style.display = 'none';
+    };
+    new MutationObserver(hide).observe(document, { childList: true, subtree: true, characterData: true });
+    hide();
+  });
   // As small as the screen of GitHub's Macs, so a test that passes here doesn't fail there.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ width: 1024, height: 700 }));
   return { page, quit };

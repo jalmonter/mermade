@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      playwright-core:
+        specifier: ^1.66.1
+        version: 1.66.1
     devDependencies:
       '@codemirror/autocomplete':
         specifier: ^6.20.4
@@ -74,9 +78,6 @@ importers:
       oxlint:
         specifier: 1.99.0
         version: 1.99.0
-      playwright-core:
-        specifier: ^1.66.1
-        version: 1.66.1
       prettier:
         specifier: 3.10.3
         version: 3.10.3

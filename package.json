@@ -1,6 +1,15 @@
 {
-  "name": "mermade",
+  "name": "@jalmonter/mermade",
   "description": "Edit the layout of Mermaid flowcharts in your repository's Markdown files",
+  "keywords": [
+    "mermaid",
+    "flowchart",
+    "diagram",
+    "markdown",
+    "layout",
+    "cli",
+    "mcp"
+  ],
   "license": "MIT",
   "homepage": "https://github.com/jalmonter/mermade#readme",
   "repository": {
@@ -10,14 +19,19 @@
   "bugs": {
     "url": "https://github.com/jalmonter/mermade/issues"
   },
-  "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "type": "module",
   "engines": {
     "node": ">=20.12"
   },
   "bin": {
     "mermade": "dist-cli/mermade.mjs"
+  },
+  "files": [
+    "dist-cli"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "dev": "vite",
@@ -33,7 +47,11 @@
     "format:check": "prettier --check .",
     "build:vscode": "pnpm typecheck && vite build -c vite.vscode.config.ts --mode ui && vite build -c vite.vscode.config.ts --mode preview && vite build -c vite.vscode.config.ts --mode host",
     "build:cli": "pnpm typecheck && vite build -c vite.cli.config.ts --mode page && vite build -c vite.cli.config.ts --mode node",
-    "package:vscode": "pnpm build:vscode && node -e \"fs.mkdirSync('output/vscode', { recursive: true })\" && cd dist-vscode && pnpm dlx @vscode/vsce@4.1.1 package --no-dependencies -o ../output/vscode/"
+    "package:vscode": "pnpm build:vscode && node -e \"fs.mkdirSync('output/vscode', { recursive: true })\" && cd dist-vscode && pnpm dlx @vscode/vsce@4.1.1 package --no-dependencies -o ../output/vscode/",
+    "package:npm": "pnpm build:cli && pnpm pack --pack-destination output/npm"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1"
   },
   "devDependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -58,7 +76,6 @@
     "codemirror": "^6.0.2",
     "html-to-image": "^2.3.49",
     "oxlint": "1.99.0",
-    "playwright-core": "^1.66.1",
     "prettier": "3.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

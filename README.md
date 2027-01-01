@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/jalmonter/mermade/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jalmonter/mermade/actions/workflows/ci.yml)
 [![Browser tests](https://github.com/jalmonter/mermade/actions/workflows/browser-tests.yml/badge.svg?branch=main)](https://github.com/jalmonter/mermade/actions/workflows/browser-tests.yml)
-[![Version 0.2.1](https://img.shields.io/badge/version-0.2.1-blue)](https://github.com/jalmonter/mermade/releases)
+[![Version 0.3.0](https://img.shields.io/badge/version-0.3.0-blue)](https://github.com/jalmonter/mermade/releases)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 Arrange and style the Mermaid flowcharts in your Markdown files, and keep them as plain Mermaid.
@@ -12,8 +12,8 @@ change styles. The layout is saved with the diagram, as comments inside its Merm
 a normal Mermaid diagram.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/editor-dark.png">
-  <img alt="The Mermade editor, with a flowchart's Mermaid text on the left and its cards arranged on a canvas" src="docs/editor-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jalmonter/mermade/main/docs/editor-dark.png">
+  <img alt="The Mermade editor, with a flowchart's Mermaid text on the left and its cards arranged on a canvas" src="https://raw.githubusercontent.com/jalmonter/mermade/main/docs/editor-light.png">
 </picture>
 
 **[Try it in your browser](https://jalmonter.github.io/mermade/)**, or [use it in VS Code](#edit-diagrams-in-vs-code) to edit the diagrams in your files.
@@ -91,16 +91,12 @@ your browser and isn't uploaded.
 
 ## Use it from the command line, or with an AI model
 
-The command line tool checks, draws and arranges the diagrams in Markdown files. It needs Chrome or Edge, which it uses
-without a window to measure text. Build it from this repository:
+The command line tool checks, draws and arranges the diagrams in Markdown files. It needs [Node](https://nodejs.org) 20.12 or
+later, and Chrome or Edge, which it uses without a window to measure text.
 
 ```sh
-pnpm install
-pnpm build:cli
-pnpm link --global   # optional, so that `mermade` works in any folder
-```
+npm install --global @jalmonter/mermade
 
-```sh
 mermade check README.md docs/*.md            # lists what is hard to read, and fails if there is anything
 mermade inspect README.md --json             # where every card, arrow and label is
 mermade render README.md -o diagram.png --page dark
@@ -115,7 +111,7 @@ and settings that have no effect. `mermade help` lists every option.
 the remaining problems. It only reads and changes files in the folder it runs in. In Claude Code, for example:
 
 ```sh
-claude mcp add mermade -- mermade mcp
+claude mcp add mermade -- npx -y @jalmonter/mermade mcp
 ```
 
 `mermade guide` prints the short explanation of the layout lines that models get.

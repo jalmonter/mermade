@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
-import { findVsCode, OUT, ROOT, tempFolder } from './support.mjs';
+import { findVsCode, OUT, PACKAGE, ROOT, tempFolder } from './support.mjs';
 
 const SCENARIOS = [
   'drag',
@@ -36,7 +36,10 @@ const suites = {
     tests: [['vscode.mjs'], ['sharing.mjs'], ['preview.mjs']],
   },
   cli: {
-    builds: ['page', 'node'].map((mode) => vite('build', '-c', 'vite.cli.config.ts', '--mode', mode)),
+    builds: [
+      ...['page', 'node'].map((mode) => vite('build', '-c', 'vite.cli.config.ts', '--mode', mode)),
+      ['pnpm', 'pack', '--out', PACKAGE],
+    ],
     tests: [['cli.mjs']],
   },
 };
