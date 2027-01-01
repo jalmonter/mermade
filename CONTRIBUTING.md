@@ -25,7 +25,8 @@ pnpm dev
 
 `pnpm dev` runs the web editor, which updates as you change the code. Most of the code can be worked on there. To try the
 VS Code extension, open this folder in VS Code and press `F5`. A second window opens with the extension. After a change, stop
-it and press `F5` again.
+it and press `F5` again. `pnpm package:vscode` makes a file in `output/vscode` that you can install with **Extensions: Install from
+VSIX...** in the command palette.
 
 ## Find your way around
 

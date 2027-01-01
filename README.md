@@ -54,13 +54,9 @@ GitHub draws this one as plain Mermaid. The picture at the top is the same block
 
 ## Edit diagrams in VS Code
 
-The extension isn't on the VS Code Marketplace yet, so build it from this repository. That needs
-[pnpm](https://pnpm.io/installation) and the Node version in `.nvmrc`.
-
-1. Run `pnpm install` and `pnpm package:vscode`.
-2. In VS Code, run **Extensions: Install from VSIX...** from the command palette and choose
-   `output/vscode/mermade-vscode-<version>.vsix`.
-3. Open a Markdown file and choose **Edit layout** above a flowchart.
+1. Install [Mermade from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jalmonter.mermade-vscode), or run
+   `code --install-extension jalmonter.mermade-vscode`.
+2. Open a Markdown file and choose **Edit layout** above a flowchart.
 
 Saving adds the layout to the end of the Mermaid block, as comments that Mermaid ignores:
 
