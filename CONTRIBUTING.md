@@ -127,11 +127,15 @@ For maintainers:
    the changelog, and commit that.
 2. Create and push the tag `v0.2.0`.
 
-GitHub then runs every test, creates a release with the VS Code extension attached, and publishes the command line tool on
-npm. The web editor doesn't wait for a release: every push to `main` publishes it.
+GitHub then runs every test, and if they pass, it:
 
-npm has to know this repository first, which takes one release by hand. Before pushing that release's tag:
+- creates a release with the VS Code extension attached,
+- publishes the command line tool on npm, as `@jalmonter/mermade`,
+- publishes the extension on the VS Code Marketplace.
 
-1. Run `pnpm package:npm`, `npm login`, and `npm publish ./output/npm/jalmonter-mermade-<version>.tgz`.
-2. On npmjs.com, open the package's settings and add a trusted publisher: GitHub Actions, this repository, and the workflow
-   `release.yml`.
+If one of these fails, the others still go out. Fix the cause and rerun only the failed job. The web editor doesn't wait for a
+release: every push to `main` publishes it.
+
+There are no tokens to renew, because npm and the Marketplace trust this repository's `release.yml`. If you rename that file or
+move the repository, change it in the package's settings on npmjs.com and under **Trusted Publishing** on the
+[publisher's page](https://marketplace.visualstudio.com/manage) too.
